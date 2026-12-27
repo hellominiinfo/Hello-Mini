@@ -1,0 +1,20 @@
+/* ===== production ===== */
+.czbtn, .demo-note, .demo { display:none !important; }
+label.up-btn:has(> input[data-vidup]), label.up-btn:has(> input[data-pvid]) { display:none !important; }
+body.a-saving .a-top::after { content:"Saving…"; position:fixed; right:16px; bottom:16px; z-index:200; padding:8px 14px; border-radius:999px; background:#0F3B33; color:#F3DFA8; font:600 13px/1 Outfit, system-ui, sans-serif; box-shadow:0 8px 20px -10px rgba(0,0,0,.5); }
+#admin .pwc { margin-bottom:18px; }
+#admin .pwc .ch span { font-size:13px; }
+#admin .chbtns { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0 14px; }
+#admin .chan .btn { flex:none; }
+#admin .tgc { margin-top:6px; }
+/* role-based: hide what this person cannot change (the server refuses it anyway) */
+body.no-edit-products #admin [data-ape="new"], body.no-edit-products #admin .tflags, body.no-edit-products #admin [data-a="bulk"],
+body.no-edit-products #admin [data-a="psave"], body.no-edit-products #admin [data-a="pdelete"], body.no-edit-products #admin [data-a="parchive"],
+body.no-edit-products #admin .catc label.up-btn, body.no-edit-coupons #admin [data-acp="new"], body.no-edit-coupons #admin [data-a="cpsave"], body.no-edit-coupons #admin [data-a="cpdel"],
+body.no-edit-orders #admin [data-a="ostatus"], body.no-edit-settings #admin [data-tgtest], body.no-edit-settings #cz .fld:has([data-setc]) { display:none !important; }
+body.no-edit-products #admin .catc input, body.no-edit-products #admin [data-sel], body.no-edit-inventory #admin [data-a="inv"], body.no-edit-inventory #admin [data-invset],
+body.no-edit-coupons #admin [data-cpon], body.no-edit-orders #admin [data-of], body.no-edit-orders #admin #oNext, body.no-edit-orders #admin #oNote,
+body.no-edit-settings #admin [data-set], body.no-edit-settings #admin [data-setc], body.no-edit-users #admin [data-urole], body.no-edit-users #admin [data-a="utoggle"] { pointer-events:none; opacity:.55; }
+#aDrawer.forced [data-adclose] { display:none !important; }
+.no-phone #pmCall { display:none !important; }
+@media (max-width:480px){ body:not(.is-admin) .card .tag.l { display:none; } }

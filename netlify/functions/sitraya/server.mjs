@@ -6,11 +6,11 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// ../vendor/pgjs/src/index.js
+// node_modules/postgres/src/index.js
 import os from "os";
 import fs from "fs";
 
-// ../vendor/pgjs/src/query.js
+// node_modules/postgres/src/query.js
 var originCache = /* @__PURE__ */ new Map();
 var originStackCache = /* @__PURE__ */ new Map();
 var originError = /* @__PURE__ */ Symbol("OriginError");
@@ -22,7 +22,7 @@ var Query = class extends Promise {
       resolve = a;
       reject = b2;
     });
-    this.tagged = Array.isArray(strings.raw);
+    this.tagged = Array.isArray(strings) && Array.isArray(strings.raw);
     this.strings = strings;
     this.args = args;
     this.handler = handler;
@@ -147,7 +147,7 @@ function cachedError(xs) {
   return originCache.get(xs);
 }
 
-// ../vendor/pgjs/src/errors.js
+// node_modules/postgres/src/errors.js
 var PostgresError = class extends Error {
   constructor(x) {
     super(x.message);
@@ -197,7 +197,7 @@ function notSupported(x) {
   return error;
 }
 
-// ../vendor/pgjs/src/types.js
+// node_modules/postgres/src/types.js
 var types = {
   string: {
     to: 25,
@@ -464,7 +464,12 @@ var fromPascal = (x) => (x.slice(0, 1) + x.slice(1).replace(/([A-Z])/g, "_$1")).
 var fromKebab = (x) => x.replace(/-/g, "_");
 function createJsonTransform(fn) {
   return function jsonTransform(x, column) {
-    return typeof x === "object" && x !== null && (column.type === 114 || column.type === 3802) ? Array.isArray(x) ? x.map((x2) => jsonTransform(x2, column)) : Object.entries(x).reduce((acc, [k, v]) => Object.assign(acc, { [fn(k)]: jsonTransform(v, column) }), {}) : x;
+    return typeof x === "object" && x !== null && (column.type === 114 || column.type === 3802) ? Array.isArray(x) ? x.map((x2) => jsonTransform(x2, column)) : Object.entries(x).reduce((acc, [k, v]) => Object.defineProperty(acc, fn(k), {
+      value: jsonTransform(v, column),
+      enumerable: true,
+      writable: true,
+      configurable: true
+    }), {}) : x;
   };
 }
 toCamel.column = { from: toCamel };
@@ -483,14 +488,14 @@ fromKebab.column = { to: fromKebab };
 var kebab = { ...toKebab };
 kebab.column.to = fromKebab;
 
-// ../vendor/pgjs/src/connection.js
+// node_modules/postgres/src/connection.js
 import net from "net";
 import tls from "tls";
 import crypto from "crypto";
 import Stream from "stream";
 import { performance } from "perf_hooks";
 
-// ../vendor/pgjs/src/result.js
+// node_modules/postgres/src/result.js
 var Result = class extends Array {
   constructor() {
     super();
@@ -507,7 +512,7 @@ var Result = class extends Array {
   }
 };
 
-// ../vendor/pgjs/src/queue.js
+// node_modules/postgres/src/queue.js
 var queue_default = Queue;
 function Queue(initial = []) {
   let xs = initial.slice();
@@ -534,7 +539,7 @@ function Queue(initial = []) {
   };
 }
 
-// ../vendor/pgjs/src/bytes.js
+// node_modules/postgres/src/bytes.js
 var size = 256;
 var buffer = Buffer.allocUnsafe(size);
 var messages = "BCcDdEFfHPpQSX".split("").reduce((acc, x) => {
@@ -607,7 +612,7 @@ function reset() {
   return b;
 }
 
-// ../vendor/pgjs/src/connection.js
+// node_modules/postgres/src/connection.js
 var connection_default = Connection;
 var uid = 1;
 var Sync = bytes_default().S().end();
@@ -727,16 +732,18 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
       return queryError(q, Errors.generic("COPY_IN_PROGRESS", "You cannot execute queries during copy"));
     if (q.cancelled)
       return;
+    let buffer2;
     try {
-      q.state = backend;
-      query ? sent.push(q) : (query = q, query.active = true);
       build(q);
-      return write(toBuffer(q)) && !q.describeFirst && !q.cursorFn && sent.length < max_pipeline && (!q.options.onexecute || q.options.onexecute(connection2));
+      buffer2 = toBuffer(q);
     } catch (error2) {
-      sent.length === 0 && write(Sync);
-      errored(error2);
+      query || (query = q, write(Sync));
+      queryError(q, error2);
       return true;
     }
+    q.state = backend;
+    query ? sent.push(q) : (query = q, query.active = true);
+    return write(buffer2) && !q.describeFirst && !q.cursorFn && sent.length < max_pipeline && (!q.options.onexecute || q.options.onexecute(connection2));
   }
   function toBuffer(q) {
     if (q.parameters.length >= 65534)
@@ -1125,7 +1132,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
     query.statement.columns = Array(length2);
     for (let i = 0; i < length2; ++i) {
       start = index;
-      while (x[index++] !== 0) ;
+      while (index < x.length && x[index++] !== 0) ;
       const table = x.readUInt32BE(index);
       const number = x.readUInt16BE(index + 4);
       const type = x.readUInt32BE(index + 6);
@@ -1143,7 +1150,12 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
       return query.resolve(query.statement), write(Sync);
   }
   async function Authentication(x, type = x.readUInt32BE(5)) {
-    (type === 3 ? AuthenticationCleartextPassword : type === 5 ? AuthenticationMD5Password : type === 10 ? SASL : type === 11 ? SASLContinue : type === 12 ? SASLFinal : type !== 0 ? UnknownAuth : noop)(x, type);
+    try {
+      await (type === 3 ? AuthenticationCleartextPassword : type === 5 ? AuthenticationMD5Password : type === 10 ? SASL : type === 11 ? SASLContinue : type === 12 ? SASLFinal : type !== 0 ? UnknownAuth : noop)(x, type);
+    } catch (err) {
+      errored(err);
+      socket.destroy();
+    }
   }
   async function AuthenticationCleartextPassword() {
     const payload = await Pass();
@@ -1170,12 +1182,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
   }
   async function SASLContinue(x) {
     const res = x.toString("utf8", 9).split(",").reduce((acc, x2) => (acc[x2[0]] = x2.slice(2), acc), {});
-    const saltedPassword = await crypto.pbkdf2Sync(
-      await Pass(),
-      Buffer.from(res.s, "base64"),
-      parseInt(res.i),
-      32,
-      "sha256"
+    const pass = await Pass();
+    const saltedPassword = await new Promise(
+      (resolve, reject) => crypto.pbkdf2(pass, Buffer.from(res.s, "base64"), parseInt(res.i), 32, "sha256", (err, x2) => err ? reject(err) : resolve(x2))
     );
     const clientKey = await hmac(saltedPassword, "Client Key");
     const auth = "n=*,r=" + nonce + ",r=" + res.r + ",s=" + res.s + ",i=" + res.i + ",c=biws,r=" + res.r;
@@ -1260,7 +1269,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
     if (!onnotify)
       return;
     let index = 9;
-    while (x[index++] !== 0) ;
+    while (index < x.length && x[index++] !== 0) ;
     onnotify(
       x.toString("utf8", 9, index - 1),
       x.toString("utf8", index, x.length - 1)
@@ -1447,7 +1456,7 @@ function timer(fn, seconds) {
   }
 }
 
-// ../vendor/pgjs/src/subscribe.js
+// node_modules/postgres/src/subscribe.js
 var noop2 = () => {
 };
 function Subscribe(postgres2, options) {
@@ -1659,7 +1668,7 @@ function parseEvent(x) {
   return (command || "*") + (path ? ":" + (path.indexOf(".") === -1 ? "public." + path : path) : "") + (key ? "=" + key : "");
 }
 
-// ../vendor/pgjs/src/large.js
+// node_modules/postgres/src/large.js
 import Stream2 from "stream";
 function largeObject(sql2, oid, mode = 131072 | 262144) {
   return new Promise(async (resolve, reject) => {
@@ -1725,7 +1734,7 @@ function largeObject(sql2, oid, mode = 131072 | 262144) {
   });
 }
 
-// ../vendor/pgjs/src/index.js
+// node_modules/postgres/src/index.js
 Object.assign(Postgres, {
   PostgresError,
   toPascal,
@@ -1779,7 +1788,7 @@ function Postgres(a, b2) {
       types: typed,
       typed,
       unsafe,
-      notify,
+      notify: notify2,
       array,
       json: json2,
       file
@@ -1789,7 +1798,7 @@ function Postgres(a, b2) {
       return new Parameter(value, type);
     }
     function sql3(strings, ...args) {
-      const query = strings && Array.isArray(strings.raw) ? new Query(strings, args, handler2, cancel) : typeof strings === "string" && !args.length ? new Identifier(options.transform.column.to ? options.transform.column.to(strings) : strings) : new Builder(strings, args);
+      const query = Array.isArray(strings) && Array.isArray(strings.raw) ? new Query(strings, args, handler2, cancel) : typeof strings === "string" && !args.length ? new Identifier(options.transform.column.to ? options.transform.column.to(strings) : strings) : new Builder(strings, args);
       return query;
     }
     function unsafe(string, args = [], options2 = {}) {
@@ -1857,7 +1866,7 @@ function Postgres(a, b2) {
       return sql3`unlisten ${sql3.unsafe('"' + name.replace(/"/g, '""') + '"')}`;
     }
   }
-  async function notify(channel, payload) {
+  async function notify2(channel, payload) {
     return await sql2`select pg_notify(${channel}, ${"" + payload})`;
   }
   async function reserve() {
@@ -1915,7 +1924,7 @@ function Postgres(a, b2) {
       }
       return result;
       function savepoint(name2, fn3) {
-        if (name2 && Array.isArray(name2.raw))
+        if (Array.isArray(name2) && Array.isArray(name2.raw))
           return savepoint((sql4) => sql4.apply(sql4, arguments));
         arguments.length === 1 && (fn3 = name2, name2 = null);
         return scope(c, fn3, "s" + savepoints++ + (name2 ? "_" + name2 : ""));
@@ -2197,6 +2206,12 @@ var trustedIp = /* @__PURE__ */ new WeakMap();
 function setClientIp(req, ip) {
   if (ip) trustedIp.set(req, String(ip).slice(0, 64));
 }
+var trustedGeo = /* @__PURE__ */ new WeakMap();
+function setClientGeo(req, g) {
+  const s = (v) => String(v || "").replace(/[<>\u0000-\u001f]/g, "").slice(0, 60);
+  if (g && typeof g === "object") trustedGeo.set(req, { country: /^[A-Z]{2}$/.test(g.country?.code || "") ? g.country.code : "", region: s(g.subdivision?.name), city: s(g.city) });
+}
+var clientGeo = (req) => trustedGeo.get(req) || { country: "", region: "", city: "" };
 function clientIp(req) {
   const t = trustedIp.get(req);
   if (t) return t;
@@ -2433,6 +2448,77 @@ create index if not exists carts_phone on carts (phone);
 create index if not exists carts_sid on carts (sid);
 create index if not exists carts_updated on carts (updated_at);
 `
+  },
+  {
+    id: 3,
+    sql: `
+-- visitor tracking: one row per visit, one row per thing the visitor did. No name, phone or IP address is kept here.
+create table if not exists visits (
+  id text primary key,
+  vid text not null,
+  started_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  is_new boolean not null default false,
+  src text not null default 'direct',
+  medium text not null default '',
+  campaign text not null default '',
+  ref_host text not null default '',
+  in_app boolean not null default false,
+  country text not null default '',
+  region text not null default '',
+  city text not null default '',
+  device text not null default '',
+  os text not null default '',
+  browser text not null default '',
+  lang text not null default '',
+  landing text not null default '/',
+  step smallint not null default 1,
+  dur int not null default 0,
+  n_events int not null default 0,
+  last_ev text not null default '',
+  last_val text not null default '',
+  last_field text not null default '',
+  last_err text not null default '',
+  last_sec text not null default '',
+  last_pid text not null default '',
+  order_ref text not null default '',
+  value int not null default 0
+);
+create index if not exists visits_started on visits (started_at desc);
+create index if not exists visits_vid on visits (vid);
+create index if not exists visits_last on visits (last_at desc);
+create table if not exists visit_events (
+  id bigserial primary key,
+  visit_id text not null references visits(id) on delete cascade,
+  at timestamptz not null default now(),
+  ev text not null,
+  pid text not null default '',
+  val text not null default ''
+);
+create index if not exists visit_events_visit on visit_events (visit_id, id);
+create index if not exists visit_events_at on visit_events (at desc, ev);
+-- smaller copies of uploaded pictures, so phones do not download the big one
+create table if not exists media_sizes (
+  media_id text not null references media(id) on delete cascade,
+  w int not null,
+  mime text not null,
+  bytes bytea not null,
+  primary key (media_id, w)
+);
+-- earlier versions of the homepage, so a mistake can be undone
+create table if not exists cfg_history (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  who text not null,
+  value jsonb not null
+);
+-- two-step sign-in
+alter table admins add column if not exists totp text;
+alter table admins add column if not exists totp_pending text;
+alter table admins add column if not exists totp_step bigint not null default 0;
+alter table admins add column if not exists recovery jsonb not null default '[]';
+alter table sessions add column if not exists seen_at timestamptz not null default now();
+`
   }
 ];
 var migrated = null;
@@ -2459,7 +2545,32 @@ function ensureSchema() {
 }
 var asJson = (v) => sql().json(v);
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/external.js
+// server/cache.ts
+var PAGE_TAG = "shop";
+var pageCache = {
+  "cache-control": "public, max-age=0, must-revalidate",
+  "netlify-cdn-cache-control": "public, durable, s-maxage=30, stale-while-revalidate=3600",
+  "netlify-cache-tag": PAGE_TAG,
+  // links from Facebook, TikTok… carry extra words (fbclid, utm_…); they all share one copy of the page
+  "netlify-vary": "query=preview"
+};
+async function purgePages() {
+  const token = env("NETLIFY_PURGE_API_TOKEN"), site = globalThis.Netlify?.context?.site?.id || env("SITE_ID");
+  if (!token || !site) return;
+  try {
+    const r = await fetch("https://api.netlify.com/api/v1/purge", {
+      method: "POST",
+      signal: AbortSignal.timeout(2500),
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ site_id: site, cache_tags: [PAGE_TAG] })
+    });
+    if (!r.ok) console.warn("page cache not cleared", r.status);
+  } catch (e) {
+    console.warn("page cache not cleared", e);
+  }
+}
+
+// node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
   BRAND: () => BRAND,
@@ -2571,7 +2682,7 @@ __export(external_exports, {
   void: () => voidType
 });
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/helpers/util.js
+// node_modules/zod/v3/helpers/util.js
 var util;
 (function(util2) {
   util2.assertEqual = (_) => {
@@ -2705,7 +2816,7 @@ var getParsedType = (data) => {
   }
 };
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/ZodError.js
+// node_modules/zod/v3/ZodError.js
 var ZodIssueCode = util.arrayToEnum([
   "invalid_type",
   "invalid_literal",
@@ -2823,7 +2934,7 @@ ZodError.create = (issues) => {
   return error;
 };
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/locales/en.js
+// node_modules/zod/v3/locales/en.js
 var errorMap = (issue, _ctx) => {
   let message;
   switch (issue.code) {
@@ -2926,7 +3037,7 @@ var errorMap = (issue, _ctx) => {
 };
 var en_default = errorMap;
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/errors.js
+// node_modules/zod/v3/errors.js
 var overrideErrorMap = en_default;
 function setErrorMap(map) {
   overrideErrorMap = map;
@@ -2935,7 +3046,7 @@ function getErrorMap() {
   return overrideErrorMap;
 }
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/helpers/parseUtil.js
+// node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
   const { data, path, errorMaps, issueData } = params;
   const fullPath = [...path, ...issueData.path || []];
@@ -3045,14 +3156,14 @@ var isDirty = (x) => x.status === "dirty";
 var isValid = (x) => x.status === "valid";
 var isAsync = (x) => typeof Promise !== "undefined" && x instanceof Promise;
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/helpers/errorUtil.js
+// node_modules/zod/v3/helpers/errorUtil.js
 var errorUtil;
 (function(errorUtil2) {
   errorUtil2.errToObj = (message) => typeof message === "string" ? { message } : message || {};
   errorUtil2.toString = (message) => typeof message === "string" ? message : message?.message;
 })(errorUtil || (errorUtil = {}));
 
-// ../../../../../../opt/npm-tools/node_modules/zod/v3/types.js
+// node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
   constructor(parent, value, path, key) {
     this._cachedPath = [];
@@ -6501,151 +6612,10 @@ var coerce = {
 var NEVER = INVALID;
 
 // server/auth.ts
-import crypto3 from "node:crypto";
-var SCRYPT = { N: 1 << 15, r: 8, p: 1, keylen: 64, maxmem: 96 * 1024 * 1024 };
-function hashPassword(pw) {
-  const salt = crypto3.randomBytes(16);
-  return new Promise((res, rej) => crypto3.scrypt(pw.normalize("NFKC"), salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: SCRYPT.maxmem }, (err, key) => {
-    if (err) return rej(err);
-    res(`scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString("base64")}$${key.toString("base64")}`);
-  }));
-}
-function verifyPassword(pw, stored) {
-  const parts = stored.split("$");
-  if (parts.length !== 6 || parts[0] !== "scrypt") return Promise.resolve(false);
-  const [, n, r, p, saltB64, hashB64] = parts;
-  const expected = Buffer.from(hashB64, "base64");
-  return new Promise((res) => crypto3.scrypt(pw.normalize("NFKC"), Buffer.from(saltB64, "base64"), expected.length, { N: +n, r: +r, p: +p, maxmem: SCRYPT.maxmem }, (err, key) => {
-    if (err) return res(false);
-    res(crypto3.timingSafeEqual(key, expected));
-  }));
-}
-var dummyHash = null;
-var getDummy = () => dummyHash ??= hashPassword("not-a-real-password-" + randomToken(8));
-var A = (edit, view = []) => ({ edit, view: [...edit, ...view] });
-var SA = "Super Admin";
-var AD = "Administrator";
-var OM = "Order Manager";
-var PM = "Product Manager";
-var IM = "Inventory Manager";
-var CM = "Content Manager";
-var RA = "Read-only Analyst";
-var PERMS = {
-  orders: A([SA, AD, OM], [RA]),
-  products: A([SA, AD, PM], [IM, RA]),
-  inventory: A([SA, AD, PM, IM], [OM, RA]),
-  site: A([SA, AD, CM]),
-  coupons: A([SA, AD, PM], [RA]),
-  settings: A([SA, AD]),
-  users: A([SA]),
-  log: A([SA, AD]),
-  dashboard: A([SA, AD, OM, PM, IM, CM, RA])
-};
-var can = (role, area, mode = "view") => PERMS[area][mode].includes(role);
-var SESSION_DAYS = 7;
-function cookieName(req) {
-  return isSecure(req) ? "__Host-st_s" : "st_s";
-}
-function isSecure(req) {
-  return new URL(req.url).protocol === "https:" || env("FORCE_SECURE_COOKIES") === "1";
-}
-function sessionCookie(req, token, maxAgeSec) {
-  const parts = [`${cookieName(req)}=${token}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${maxAgeSec}`];
-  if (isSecure(req)) parts.push("Secure");
-  return parts.join("; ");
-}
-async function createSession(req, adminId) {
-  const token = randomToken(32);
-  const db = sql();
-  await db`delete from sessions where expires_at < now()`;
-  await db`insert into sessions (id_hash, admin_id, expires_at, ua, ip)
-           values (${sha2562(token)}, ${adminId}, now() + ${SESSION_DAYS + " days"}::interval, ${(req.headers.get("user-agent") || "").slice(0, 200)}, ${clientIp(req)})`;
-  await db`update admins set last_login = now() where id = ${adminId}`;
-  return sessionCookie(req, token, SESSION_DAYS * 86400);
-}
-async function destroySession(req) {
-  const token = parseCookies(req)[cookieName(req)];
-  if (token) await sql()`delete from sessions where id_hash = ${sha2562(token)}`;
-  return sessionCookie(req, "", 0);
-}
-function checkSameOrigin(req) {
-  if (req.method === "GET" || req.method === "HEAD") return;
-  if (req.headers.get("x-sitraya") !== "1") throw new HttpError(403, "Request blocked.", "csrf");
-  const origin = req.headers.get("origin");
-  if (origin && origin !== siteOrigin(req) && origin !== new URL(req.url).origin) throw new HttpError(403, "Request blocked (wrong origin).", "csrf");
-  const sfs = req.headers.get("sec-fetch-site");
-  if (sfs && sfs !== "same-origin" && sfs !== "none") throw new HttpError(403, "Request blocked (cross-site).", "csrf");
-}
-async function getAdmin(req) {
-  const token = parseCookies(req)[cookieName(req)];
-  if (!token || token.length > 100) return null;
-  const rows = await sql()`
-    select a.id, a.email, a.name, a.role, a.active, a.is_owner, a.must_change, s.expires_at
-    from sessions s join admins a on a.id = s.admin_id
-    where s.id_hash = ${sha2562(token)} and s.expires_at > now()`;
-  const a = rows[0];
-  if (!a || !a.active) return null;
-  if (a.expires_at.getTime() - Date.now() < (SESSION_DAYS - 1) * 864e5)
-    await sql()`update sessions set expires_at = now() + ${SESSION_DAYS + " days"}::interval where id_hash = ${sha2562(token)}`;
-  return a;
-}
-async function requireAdmin(req, area = "dashboard", mode = "view", opts = {}) {
-  checkSameOrigin(req);
-  const a = await getAdmin(req);
-  if (!a) throw new HttpError(401, "Please sign in again.", "auth");
-  if (a.must_change && !opts.allowMustChange && req.method !== "GET") throw new HttpError(403, "Please choose your own password first.", "must_change");
-  if (!can(a.role, area, mode)) throw new HttpError(403, `Your role (${a.role}) cannot ${mode === "edit" ? "change" : "see"} this.`, "forbidden");
-  return a;
-}
-async function login(req, emailRaw, password) {
-  const email = String(emailRaw || "").trim().toLowerCase().slice(0, 200);
-  const ip = clientIp(req);
-  await rateLimit(`login:ip:${ip}`, 20, 15 * 60);
-  await rateLimit(`login:em:${ip}:${email}`, 8, 15 * 60);
-  await rateLimit(`login:emall:${email}`, 60, 15 * 60);
-  if (!email || !password) throw new HttpError(400, "Enter your email and password.", "invalid");
-  const db = sql();
-  const [{ n }] = await db`select count(*)::int as n from admins`;
-  if (n === 0) {
-    const be = env("ADMIN_EMAIL").toLowerCase(), bp = env("ADMIN_PASSWORD");
-    if (!be || bp.length < 10) throw new HttpError(503, "No admin exists yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) in Netlify, then redeploy.", "setup");
-    if (email === be && safeEqual(password, bp)) {
-      const id = randomId("u");
-      const made = await db`insert into admins (id, email, name, role, pass_hash, is_owner, must_change)
-               values (${id}, ${be}, ${env("ADMIN_NAME", "Owner")}, ${"Super Admin"}, ${await hashPassword(bp)}, true, true)
-               on conflict (email) do nothing`;
-      if (made.count === 1) await audit("System", "Owner account created", be);
-    }
-  }
-  const rows = await db`select id, email, name, role, active, is_owner, must_change, pass_hash from admins where email = ${email}`;
-  const u = rows[0];
-  const ok = await verifyPassword(password, u ? u.pass_hash : await getDummy());
-  if (!u || !ok || !u.active) {
-    await audit("System", "Failed sign-in", email + " \xB7 " + ip);
-    throw new HttpError(401, "That email and password do not match.", "auth");
-  }
-  await db`delete from rate_limits where key = ${`login:em:${ip}:${email}`}`;
-  const cookie = await createSession(req, u.id);
-  await audit(u.name, "Signed in", ip);
-  const { pass_hash: _, ...admin } = u;
-  return { admin, cookie };
-}
-async function rateLimit(key, max, windowSec) {
-  const rows = await sql()`
-    insert into rate_limits (key, count, reset_at) values (${key}, 1, now() + ${windowSec + " seconds"}::interval)
-    on conflict (key) do update set
-      count = case when rate_limits.reset_at < now() then 1 else rate_limits.count + 1 end,
-      reset_at = case when rate_limits.reset_at < now() then now() + ${windowSec + " seconds"}::interval else rate_limits.reset_at end
-    returning count`;
-  if (rows[0].count > max) throw new HttpError(429, "Too many attempts. Please wait a few minutes and try again.", "rate_limited");
-  if (Math.random() < 0.02) await sql()`delete from rate_limits where reset_at < now() - interval '1 hour'`;
-}
-async function audit(who, action, detail = "") {
-  await sql()`insert into logs (who, action, detail) values (${who.slice(0, 80)}, ${action.slice(0, 120)}, ${detail.slice(0, 500)})`;
-}
-
-// server/orders.ts
 import crypto4 from "node:crypto";
+
+// server/twofactor.ts
+import crypto3 from "node:crypto";
 
 // server/validate.ts
 var hexColor = external_exports.string().regex(/^#[0-9a-fA-F]{6}$/, "must be a colour like #1B1A18");
@@ -6748,7 +6718,7 @@ var siteSchema = external_exports.object({
     shareImg: imgRef.default(""),
     appName: external_exports.string().trim().max(45).default(""),
     appShort: external_exports.string().trim().max(12).default(""),
-    theme: hexColor.default("#0D2B26"),
+    theme: hexColor.default("#3A2A22"),
     lang: external_exports.enum(["bn", "en"]).default("bn")
   }).default({}),
   img: external_exports.object({ ratio: external_exports.enum(["auto", "1/1", "4/5", "3/4", "2/3"]).default("auto"), fit: external_exports.enum(["contain", "cover"]).default("contain"), bg: hexColor.default("#F4F1EC"), webp: sw(true) }).default({}),
@@ -6762,6 +6732,7 @@ var siteSchema = external_exports.object({
     rowA: secS({ ...S0, d: 5, t: 3, m: 2 }),
     rowB: secS({ ...S0, sec: 4, d: 5, t: 3, m: 2, dir: "rtl" })
   }).default({}),
+  track: external_exports.object({ on: sw(true), days: int(7, 365).default(90) }).default({}),
   cart: external_exports.object({
     on: sw(true),
     days: int(1, 60).default(7),
@@ -6809,8 +6780,12 @@ function checkCfg(v) {
     if (depth > 8) throw new HttpError(400, "Homepage content is nested too deeply.", "invalid");
     if (typeof x === "string") {
       if (x.length > 2e4) throw new HttpError(400, `Text in "${key}" is too long.`, "invalid");
-      if (/^(skin|btn|bg|link|interval|tickerOn|v|on|fit|pos)$/.test(key) && !/^[a-z0-9-]{0,40}$/i.test(x)) throw new HttpError(400, `"${key}" has an invalid value.`, "invalid");
-      if (/^(img|imgM|logo|image|pic|art|light|dark|gold)$/i.test(key) && !isImgRef(x)) throw new HttpError(400, `"${key}" must be an uploaded image or https link.`, "invalid");
+      if (/^(skin|btn|link|interval|tickerOn|v|on|fit|pos|type|kind|head|mode|cat|ic|pid|align)$/.test(key) && !/^[a-z0-9-]{0,40}$/i.test(x)) throw new HttpError(400, `"${key}" has an invalid value.`, "invalid");
+      if (key === "bg" && !/^[a-z0-9-]{0,40}$/i.test(x) && !/^#[0-9a-f]{6}$/i.test(x)) throw new HttpError(400, "A background must be a colour.", "invalid");
+      if (/^(ink|acc|air|sand|cream|photo|brass|bar|col)$/.test(key) && !/^#[0-9a-f]{6}$/i.test(x)) throw new HttpError(400, `The colour "${key}" must look like #3A2A22.`, "invalid");
+      if (key === "ids" && !/^[A-Za-z0-9_-]{1,40}$/.test(x)) throw new HttpError(400, "A chosen product is not valid.", "invalid");
+      if (key === "id" && !/^[A-Za-z0-9_-]{0,40}$/.test(x)) throw new HttpError(400, "An ID may only have letters, numbers and dashes.", "invalid");
+      if (/^(img|imgM|imgA|imgB|bgimg|logo|image|pic|art|light|dark|gold)$/i.test(key) && !isImgRef(x)) throw new HttpError(400, `"${key}" must be an uploaded image or https link.`, "invalid");
       if (/^(vid|video)$/i.test(key) && !isVideoRef(x)) throw new HttpError(400, `"${key}" must be an https video link.`, "invalid");
       return;
     }
@@ -6833,6 +6808,25 @@ function checkCfg(v) {
   const o = v;
   o.interval = external_exports.coerce.number().min(2).max(60).catch(6.5).parse(o.interval ?? 6.5);
   if (o.tickerOn !== void 0) o.tickerOn = !!o.tickerOn;
+  if (o.home && typeof o.home === "object") {
+    const h = o.home;
+    if (!Array.isArray(h.sections) || !h.sections.length || h.sections.length > 40) throw new HttpError(400, "The homepage needs 1 to 40 sections.", "invalid");
+    const ids = /* @__PURE__ */ new Set();
+    for (const s of h.sections) {
+      if (!s || typeof s !== "object" || !s.id || !s.type || ids.has(s.id)) throw new HttpError(400, "A homepage section is not valid.", "invalid");
+      ids.add(s.id);
+    }
+    if (!Array.isArray(h.ages) || !h.ages.length || h.ages.length > 20) throw new HttpError(400, "Keep 1 to 20 ages.", "invalid");
+    for (const a of h.ages) {
+      if (!a || !/^[A-Za-z0-9-]{1,20}$/.test(a.id || "")) throw new HttpError(400, "An age needs a short code such as 2-3Y.", "invalid");
+      a.h = int(1, 220).parse(a.h || 1);
+      a.c = int(0, 200).parse(a.c || 0);
+    }
+  }
+  if (o.words !== void 0) {
+    if (!o.words || typeof o.words !== "object" || Object.keys(o.words).length > 600) throw new HttpError(400, "The word list is not valid.", "invalid");
+    for (const [k, w] of Object.entries(o.words)) if (!/^[A-Za-z0-9_]{1,30}$/.test(k) || !w || typeof w !== "object") throw new HttpError(400, "The word list is not valid.", "invalid");
+  }
   const d = o.delivery || {};
   o.delivery = { inside: int(0, 1e5).parse(d.inside ?? 80), outside: int(0, 1e5).parse(d.outside ?? 150), free: int(0, 1e7).parse(d.free ?? 2e3) };
   return o;
@@ -6860,7 +6854,8 @@ var orderInputSchema = external_exports.object({
   lang: external_exports.enum(["bn", "en"]).optional().default("bn"),
   fbp: external_exports.string().max(200).optional().default(""),
   fbc: external_exports.string().max(400).optional().default(""),
-  sid: external_exports.string().regex(/^[a-z0-9]{0,40}$/).optional().default("")
+  sid: external_exports.string().regex(/^[a-z0-9]{0,40}$/).optional().default(""),
+  visit: external_exports.string().regex(/^[a-z0-9]{0,40}$/).optional().default("")
 });
 var cartInputSchema = external_exports.object({
   sid: external_exports.string().regex(/^[a-z0-9]{12,40}$/),
@@ -6882,29 +6877,32 @@ var orderPatchSchema = external_exports.object({
 });
 var statusChangeSchema = external_exports.object({ status: external_exports.enum(STATUSES), note: external_exports.string().trim().max(300).optional().default("") });
 var ROLES = ["Super Admin", "Administrator", "Order Manager", "Product Manager", "Inventory Manager", "Content Manager", "Read-only Analyst"];
-var passwordSchema = external_exports.string().min(10, "Password must be at least 10 characters").max(200);
+var passwordSchema = external_exports.string().min(10, "Password must be at least 10 characters").max(200).refine((p) => new Set(p.toLowerCase()).size >= 5 && !/^(password|admin|qwerty|1234|demo|hello|sitraya)[\W\d_a-z]{0,6}$/i.test(p) && !/^\d+$/.test(p), "This password is too easy to guess. Mix words, numbers and signs.");
 
 // server/generated/shell.ts
-var ASSET_VER = "6cb1c9f9e5";
-var BODY = '<div class="ticker" id="tickerBar" aria-label="Announcements"><div class="track" id="ticker"></div></div>\n\n<header class="mast" id="top">\n  <div class="wrap">\n    <button class="act burger" id="openMenu" data-ta="menu"><i data-ic="menu"></i></button>\n    <a href="#top" class="logo"><img class="brandLogo" data-logo="dark" src="" alt=""></a>\n    <button class="sbox" id="openSearch2" data-ta="search"><span id="typed"></span><b><i data-ic="search"></i></b></button>\n    <div class="acts">\n      <div class="lang" role="group" aria-label="Language"><button data-lang="bn">\u09AC\u09BE\u0982</button><button data-lang="en">EN</button></div>\n      <a class="act hide-m" href="#track"><i data-ic="pin"></i><span data-t="track"></span></a>\n      <button class="act hide-m" data-toastk="signin_soon"><i data-ic="user"></i><span data-t="signin"></span></button>\n      <button class="act" id="wishBtn"><i data-ic="heart"></i><span data-t="wishlist"></span><i class="cnt" id="wishCount" hidden>0</i></button>\n      <button class="act" id="openCart"><i data-ic="bag"></i><span data-t="cart"></span><i class="cnt em" id="cartCount">0</i></button>\n    </div>\n  </div>\n</header>\n\n<nav class="navbar" aria-label="Categories">\n  <div class="wrap">\n    <a class="nl offer" href="#new" data-cat="sale"><i data-ic="fire"></i><span data-t="offer"></span></a>\n    <a class="nl" href="#new" data-cat="abaya" data-t="c_abaya"></a>\n    <a class="nl" href="#new" data-cat="three" data-t="c_three"></a>\n    <a class="nl" href="#new" data-cat="hijab" data-t="c_hijab"></a>\n    <a class="nl" href="#new" data-cat="kurti" data-t="c_kurti"></a>\n    <a class="nl" href="#new" data-cat="women" data-t="c_women"></a>\n    <a class="nl" href="#new" data-cat="men" data-t="c_men"></a>\n    <a class="nl" href="#new" data-cat="kids" data-t="c_kids"></a>\n    <div class="right"><a href="#track" id="track" data-t="track"></a><a href="#help" data-t="help"></a></div>\n  </div>\n</nav>\n\n<main>\n<section class="hero">\n  <div class="wrap htop" id="htop">\n    <div class="slider" id="slider" aria-roledescription="carousel" aria-label="Featured">\n      <div id="slides"></div>\n      <button class="sarr p" id="prev" data-ta="prev"><i data-ic="chevL"></i></button>\n      <button class="sarr n" id="next" data-ta="next"><i data-ic="chevR"></i></button>\n      <div class="sctl" id="dots"></div>\n      <div class="prog" id="prog"></div>\n    </div>\n    <div class="hside" id="hside"></div>\n  </div>\n</section>\n\n<section class="sec" id="categories" aria-labelledby="cat-h">\n  <div class="wrap">\n    <div class="head center rv-me"><span class="kick" data-t="cat_k"></span><h2 id="cat-h" data-t="cat_h"></h2></div>\n    <div class="carousel">\n      <button class="rarr p" id="cPrev" data-ta="prev"><i data-ic="chevL"></i></button>\n      <div class="rail" id="cats"></div>\n      <button class="rarr n" id="cNext" data-ta="next"><i data-ic="chevR"></i></button>\n    </div>\n  </div>\n</section>\n\n<section class="promo-sec" aria-label="Offers">\n  <div class="wrap"><div class="promos" id="promos"></div></div>\n</section>\n\n<section class="trust" aria-label="Services">\n  <div class="wrap grid4">\n    <div class="tr"><span class="badge"><i data-ic="truck"></i></span><div><b data-t="tr1t"></b><span data-t="tr1s"></span></div></div>\n    <div class="tr"><span class="badge"><i data-ic="cash"></i></span><div><b data-t="tr2t"></b><span data-t="tr2s"></span></div></div>\n    <div class="tr"><span class="badge"><i data-ic="wa"></i></span><div><b data-t="tr3t"></b><span data-t="tr3s"></span></div></div>\n    <div class="tr"><span class="badge"><i data-ic="route"></i></span><div><b data-t="tr4t"></b><span data-t="tr4s"></span></div></div>\n  </div>\n</section>\n\n<section class="sec" aria-labelledby="top-h">\n  <div class="wrap">\n    <div class="head rv-me"><div><span class="kick" data-t="top_k"></span><h2 id="top-h" data-t="top_h"></h2></div><a class="seeall" href="#new" data-cat="all"><span data-t="see_all"></span><i data-ic="arrow"></i></a></div>\n    <div class="big2" id="big2"></div>\n  </div>\n</section>\n\n<section class="sec" aria-label="Brand">\n  <div class="wrap">\n    <div class="brandban rv-me" id="about">\n      <div class="bb-copy">\n        <img class="lg brandLogo" data-logo="dark" src="" alt="">\n        <h3 id="bbH"></h3>\n        <span class="line1" id="bbL"></span>\n        <div class="vals">\n          <div class="val"><i data-ic="shield"></i><span data-t="v1"></span></div>\n          <div class="val"><i data-ic="layers"></i><span data-t="v2"></span></div>\n          <div class="val"><i data-ic="leaf"></i><span data-t="v3"></span></div>\n          <div class="val"><i data-ic="heart"></i><span data-t="v4"></span></div>\n        </div>\n        <a class="btn b-em" href="#new" data-cat="all"><span data-t="bb_btn"></span><i data-ic="arrow"></i></a>\n      </div>\n      <div class="bb-stage" id="bbStage"></div>\n    </div>\n  </div>\n</section>\n\n<section class="sec" id="new" aria-labelledby="new-h">\n  <div class="wrap">\n    <div class="head rv-me"><div><span class="kick" data-t="new_k"></span><h2 id="new-h" data-t="new_h"></h2></div><div class="tabs" role="tablist" id="tabs"></div></div>\n    <div class="pgrid" id="newGrid"></div>\n  </div>\n</section>\n\n<section class="sec" aria-labelledby="ab-h">\n  <div class="wrap">\n    <div class="head rv-me"><div><span class="kick" data-t="ab_k"></span><h2 id="ab-h" data-t="ab_h"></h2></div><a class="seeall" href="#new" data-cat="abaya"><span data-t="see_all"></span><i data-ic="arrow"></i></a></div>\n    <div class="pgrid" id="rowAbaya"></div>\n  </div>\n</section>\n\n<section class="sec" aria-labelledby="tp-h">\n  <div class="wrap">\n    <div class="head rv-me"><div><span class="kick" data-t="tp_k"></span><h2 id="tp-h" data-t="tp_h"></h2></div><a class="seeall" href="#new" data-cat="three"><span data-t="see_all"></span><i data-ic="arrow"></i></a></div>\n    <div class="pgrid" id="rowThree"></div>\n  </div>\n</section>\n\n<section class="news" aria-labelledby="news-h">\n  <div id="leaves" aria-hidden="true"></div>\n  <div class="wrap">\n    <div><h2 id="news-h" data-t="news_h"></h2><span class="news-alt" data-t="news_alt"></span><p data-t="news_p"></p></div>\n    <div>\n      <div class="nlang" role="group" aria-label="Language"><span data-t="news_lang"></span><button type="button" data-lang="bn">\u09AC\u09BE\u0982\u09B2\u09BE</button><button type="button" data-lang="en">English</button></div>\n      <form class="nform" id="nlForm" novalidate><label class="sr" for="nlEmail">Email</label><i data-ic="mail" class="nfi"></i><input id="nlEmail" type="email" data-tp="news_ph" autocomplete="email"><button class="btn b-gold" type="submit" data-t="subscribe"></button></form>\n      <div class="nmsg" id="nlMsg" role="status"></div>\n    </div>\n  </div>\n</section>\n</main>\n\n<footer class="ftr" id="help">\n  <div class="wrap">\n    <div class="fcols">\n      <div>\n        <a href="#top"><img class="lg brandLogo" data-logo="dark" src="" alt=""></a>\n        <p class="about" id="fAbout"></p>\n        <ul class="ci">\n          <li><i data-ic="pin"></i><span data-t="addr"></span></li>\n          <li><i data-ic="call"></i><span data-t="phone"></span></li>\n          <li><i data-ic="mail"></i><span data-t="email"></span></li>\n        </ul>\n        <div class="soc">\n          <a href="#top" aria-label="Facebook"><i data-ic="fb"></i></a>\n          <a href="#top" aria-label="Instagram"><i data-ic="ig"></i></a>\n          <a href="#top" aria-label="YouTube"><i data-ic="yt"></i></a>\n          <a href="#top" aria-label="TikTok"><i data-ic="tt"></i></a>\n        </div>\n      </div>\n      <div><h4 data-t="f_info"></h4><ul><li><a href="#about" data-t="l_about"></a></li><li><a href="#help" data-t="l_contact"></a></li><li><a href="#help" data-t="l_terms"></a></li><li><a href="#help" data-t="l_privacy"></a></li></ul></div>\n      <div><h4 data-t="f_shop"></h4><ul><li><a href="#new" data-cat="abaya" data-t="c_abaya"></a></li><li><a href="#new" data-cat="three" data-t="c_three"></a></li><li><a href="#new" data-cat="hijab" data-t="c_hijab"></a></li><li><a href="#new" data-cat="kurti" data-t="c_kurti"></a></li><li><a href="#new" data-cat="men" data-t="c_men"></a></li><li><a href="#new" data-cat="kids" data-t="c_kids"></a></li></ul></div>\n      <div><h4 data-t="f_support"></h4><ul><li><a href="#help" data-t="l_how"></a></li><li><a href="#track" data-t="track"></a></li><li><a href="#help" data-t="l_pay"></a></li><li><a href="#help" data-t="l_ship"></a></li><li><a href="#help" data-t="l_faq"></a></li></ul></div>\n      <div><h4 data-t="f_policy"></h4><ul><li><a href="#help" data-t="l_return"></a></li><li><a href="#help" data-t="l_exchange"></a></li><li><a href="#help" data-t="l_refund"></a></li><li><a href="#help" data-t="l_size"></a></li></ul></div>\n    </div>\n    <div class="fbot"><span id="fCopy"></span><div class="pays"><span data-t="cod"></span><span class="bk">bKash</span><span class="ng">Nagad</span><span class="rk">Rocket</span></div></div>\n  </div>\n</footer>\n\n<button class="minicart" id="miniCart" data-ta="cart"><span class="t"><i data-ic="bag"></i><span id="mcN"></span></span><span class="b" id="mcT"></span></button>\n<a class="fab" id="fabWa" href="#" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-ic="wa"></i></a>\n<button class="totop" id="toTop" data-ta="top"><i data-ic="up"></i></button>\n<a class="czbtn" href="#admin"><i data-ic="lock"></i><span data-t="admin_btn"></span></a>\n<nav class="tabbar" aria-label="Quick">\n  <a href="#top" class="on"><i data-ic="home"></i><span data-t="home"></span></a>\n  <button id="tbMenu"><i data-ic="grid"></i><span data-t="categories"></span></button>\n  <button id="tbSearch"><i data-ic="search"></i><span data-t="search"></span></button>\n  <button id="tbWish"><i data-ic="heart"></i><span data-t="wishlist"></span></button>\n  <button id="tbCart"><i data-ic="bag"></i><span data-t="cart"></span><i class="cnt em" id="tbCount">0</i></button>\n</nav>\n\n<div class="scrim" id="scrim"></div>\n\n<aside class="menu" id="menu" aria-hidden="true">\n  <div class="dhd"><img class="brandLogo" data-logo="light" src="" alt=""><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n  <nav id="mnav"></nav>\n</aside>\n\n<aside class="drawer" id="cart" aria-hidden="true">\n  <div class="dhd"><h2><span data-t="bag"></span> <small id="bagN">0</small></h2><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n  <div class="freebar" id="freebar"><p id="freeMsg"></p><div class="fb-track"><div class="fb-fill" id="fbFill"></div><span class="fb-truck" id="fbTruck"><i data-ic="truck"></i></span></div></div>\n  <div class="dbd" id="bagBody"></div>\n  <div class="dft" id="bagFoot">\n    <div class="seg" role="group"><button id="zIn" aria-pressed="true" data-t="inside"></button><button id="zOut" aria-pressed="false" data-t="outside"></button></div>\n    <div class="sum"><span data-t="subtotal"></span><span id="sub"></span></div>\n    <div class="sum" id="discRow" hidden><span data-t="discount"></span><span id="disc" style="color:var(--mint);font-weight:700"></span></div>\n    <div class="sum"><span data-t="delivery"></span><span id="del"></span></div>\n    <div class="sum tot"><span data-t="total"></span><span id="tot"></span></div>\n    <button class="btn b-em" id="checkout"><span data-t="checkout"></span><i data-ic="arrow"></i></button>\n    <a class="btn b-wa" id="bagWa" href="#" target="_blank" rel="noopener"><i data-ic="wa"></i><span data-t="wa_order"></span></a>\n  </div>\n</aside>\n\n<div class="modal" id="pm" role="dialog" aria-modal="true" aria-labelledby="pmName" aria-hidden="true">\n  <div class="gal">\n    <div class="mstage" id="mstage"><span class="stage-shadow"></span><div class="floaty" style="--d:5s"><img id="pmImg" src="" alt=""></div></div>\n    <div class="thumbs" id="pmThumbs"></div>\n    <div class="pmvid" id="pmVid" hidden></div>\n  </div>\n  <div class="minfo" id="pmInfo"></div>\n</div>\n\n<div class="search" id="search" aria-hidden="true">\n  <div class="wrap">\n    <div class="sfield"><i data-ic="search"></i><label class="sr" for="q">Search</label><input id="q" type="search" data-tp="search_ph" autocomplete="off"><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n    <div class="chips" id="chips"></div>\n    <div class="sres" id="sres"></div>\n  </div>\n</div>\n\n\n<div class="modal tk" id="trk" role="dialog" aria-modal="true" aria-labelledby="trkH" aria-hidden="true"><div class="tkin"><button class="x" data-close data-ta="close"><i data-ic="x"></i></button><h2 id="trkH" data-t="trk_h"></h2><p data-t="trk_p"></p><form class="tkf" id="trkForm" novalidate><label class="cf" for="trkRef"><span data-t="trk_ref"></span><input id="trkRef" autocapitalize="characters" placeholder="ST-XXXXXX"></label><label class="cf" for="trkPh"><span data-t="f_phone"></span><input id="trkPh" type="tel" inputmode="tel" placeholder="01XXXXXXXXX"></label><button class="btn b-em" type="submit"><span data-t="trk_btn"></span></button></form><div id="trkRes" aria-live="polite"></div></div></div>\n\n<div class="toast" id="toast" role="status"><span class="th" id="toTh"></span><span class="tx"><b id="toT"></b><span id="toS"></span></span><button class="go" id="toGo" hidden></button><span class="bar" id="toBar"></span></div>\n\n<div id="admin" hidden>\n  <div class="a-login" id="aLogin">\n    <div class="lg-scene" aria-hidden="true">\n      <span class="lg-blob b1"></span><span class="lg-blob b2"></span><span class="lg-blob b3"></span>\n      <span class="lg-floor"></span>\n      <span class="lg-ring r1"></span><span class="lg-ring r2"></span><span class="lg-ring r3"></span>\n      <div class="lg-dots" id="lgDots"></div>\n      <div class="lg-fig f1" style="--k:22"><span class="floaty" style="--d:7s"><img data-alimg="b2" alt=""></span></div>\n      <div class="lg-fig f2" style="--k:34"><span class="floaty" style="--d:6s;--dl:.8s"><img data-alimg="n1" alt=""></span></div>\n      <div class="lg-fig f3" style="--k:12"><span class="floaty" style="--d:8s;--dl:1.4s"><img data-alimg="b4" alt=""></span></div>\n      <div class="lg-fig f4" style="--k:16"><span class="floaty" style="--d:7.5s;--dl:.3s"><img data-alimg="n2" alt=""></span></div>\n    </div>\n    <div class="lg-stage">\n      <div class="lg-wrap">\n        <form class="a-lcard" id="aLoginForm" novalidate data-tilt="5">\n          <span class="lg-glare" aria-hidden="true"></span>\n          <div class="lg-head">\n            <span class="lg-badge"><img class="brandLogo" data-logo="dark" src="" alt=""></span>\n            <h1>Welcome back</h1>\n            <p class="al-sub">\u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u09AA\u09CD\u09AF\u09BE\u09A8\u09C7\u09B2\u09C7 \u09AA\u09CD\u09B0\u09AC\u09C7\u09B6 \u0995\u09B0\u09C1\u09A8</p>\n          </div>\n          <label class="lf" for="alEmail"><span>Email</span><span class="lfi"><i data-ic="mail"></i><input id="alEmail" type="email" autocomplete="username" value="owner@sitraya.com"></span></label>\n          <label class="lf" for="alPass"><span>Password</span><span class="lfi"><i data-ic="lock"></i><input id="alPass" type="password" autocomplete="current-password" placeholder="Enter password"><button type="button" class="pwt" data-pwtoggle aria-label="Show password"><i data-ic="eye"></i></button></span></label>\n          <p class="err" id="alMsg" role="alert" hidden></p>\n          <button class="btn b-gold al-go" type="submit" id="alGo"><span class="sp" aria-hidden="true"></span><span class="tx">Sign in</span><i data-ic="arrow"></i></button>\n          <p class="demo-note"><i data-ic="info"></i><span>Demo login: <b>owner@sitraya.com</b> / <b>demo1234</b></span></p>\n          <a class="lk al-back" href="#top">\u2190 Back to website</a>\n        </form>\n        <p class="lg-foot"><i data-ic="lock"></i>Secure admin area \xB7 \u09A8\u09BF\u09B0\u09BE\u09AA\u09A6 \u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u098F\u09B2\u09BE\u0995\u09BE</p>\n      </div>\n    </div>\n  </div>\n  <div class="a-shell" id="aShell" hidden>\n    <aside class="a-side" id="aSide" aria-label="Admin menu">\n      <div class="a-brand"><img class="brandLogo" data-logo="light" src="" alt=""><span>Admin</span></div>\n      <nav id="aNav"></nav>\n      <div class="a-sfoot"><a class="ni" href="#top"><span class="nic"><i data-ic="eye"></i></span><span>View website<small>\u0993\u09AF\u09BC\u09C7\u09AC\u09B8\u09BE\u0987\u099F \u09A6\u09C7\u0996\u09C1\u09A8</small></span></a><button class="ni" id="aLogout"><span class="nic"><i data-ic="logout"></i></span><span>Sign out<small>\u09AC\u09C7\u09B0 \u09B9\u09A8</small></span></button></div>\n    </aside>\n    <div class="a-main" id="aMain">\n      <header class="a-top">\n        <button class="mini a-burger" id="aBurger" aria-label="Open admin menu"><i data-ic="menu"></i></button>\n        <div class="a-tt"><span class="hello" id="aHello"></span><h1 id="aTitle"></h1><span id="aSub"></span></div>\n        <div class="a-tools">\n          <button class="a-bell" id="aBell" aria-label="Notifications"><i data-ic="bell"></i><i class="cnt" id="aBellN" hidden>0</i></button>\n          <a class="btn b-out sm a-view" href="#top"><i data-ic="eye"></i><span>View website</span></a>\n          <span class="av" title="Owner">O</span>\n        </div>\n      </header>\n      <div class="a-body" id="aBody"></div>\n      <section class="a-body" id="cz" hidden>\n        <p class="note2"><i data-ic="info"></i><span>Changes show on the website straight away. Open \u201CView website\u201D to see them.</span></p>\n        <div class="cztabs" role="tablist" id="czTabs"></div>\n        <div class="czb" id="czBody"></div>\n      </section>\n    </div>\n  </div>\n  <div class="a-scrim" id="aScrim"></div>\n  <aside class="a-drawer" id="aDrawer" aria-hidden="true" role="dialog" aria-labelledby="adT">\n    <span class="ad-grab" aria-hidden="true"></span><div class="dhd"><span class="adi" id="adI" aria-hidden="true"></span><div class="adtt"><span id="adS"></span><h2 id="adT"></h2></div><button class="x" data-adclose aria-label="Close"><i data-ic="x"></i></button></div>\n    <div class="adb" id="adB"></div>\n    <div class="adf" id="adF"></div>\n  </aside>\n  <div class="a-tip" id="aTip" hidden></div>\n</div>';
+var SHOP_VER = "fec9b40fe5";
+var ADMIN_VER = "975ad486a7";
+var SHOP_BODY = '<div class="ticker" id="tickerBar" aria-label="Announcements"><div class="track" id="ticker"></div></div>\n\n<header class="mast" id="top">\n  <div class="wrap">\n    <button class="act burger" id="openMenu" data-ta="menu"><i data-ic="menu"></i></button>\n    <nav class="navbar" aria-label="Categories"><div class="wrap"></div></nav>\n    <a href="#top" class="logo"><img class="brandLogo" data-logo="dark" src="" alt=""></a>\n    <div class="acts">\n      <div class="lang" role="group" aria-label="Language"><button data-lang="bn">\u09AC\u09BE\u0982</button><button data-lang="en">EN</button></div>\n    <button class="sbox" id="openSearch2" data-ta="search"><span id="typed"></span><b><i data-ic="search"></i></b></button>\n      <a class="act hide-m" href="#track"><i data-ic="pin"></i><span data-t="track"></span></a>\n      <button class="act hide-m" data-toastk="signin_soon"><i data-ic="user"></i><span data-t="signin"></span></button>\n      <button class="act" id="wishBtn"><i data-ic="heart"></i><span data-t="wishlist"></span><i class="cnt" id="wishCount" hidden>0</i></button>\n      <button class="act" id="openCart"><i data-ic="bag"></i><span data-t="cart"></span><i class="cnt em" id="cartCount">0</i></button>\n    </div>\n  </div>\n</header>\n\n\n<main>\n<section class="hero">\n  <div class="wrap htop" id="htop">\n    <div class="slider" id="slider" aria-roledescription="carousel" aria-label="Featured">\n      <div id="slides"></div>\n      <button class="sarr p" id="prev" data-ta="prev"><i data-ic="chevL"></i></button>\n      <button class="sarr n" id="next" data-ta="next"><i data-ic="chevR"></i></button>\n      <div class="sctl" id="dots"></div>\n      <div class="prog" id="prog"></div>\n    </div>\n    <div class="hside" id="hside"></div>\n  </div>\n</section>\n\n<!-- the sections below the slider: their order, texts and pictures come from the admin panel (parts/kids.js, renderHome) -->\n<div id="secs">\n<section class="sec" id="categories" aria-labelledby="cat-h">\n  <div class="wrap">\n    <div class="head center rv-me"><span class="kick" data-t="cat_k"></span><h2 id="cat-h" data-t="cat_h"></h2></div>\n    <div class="carousel">\n      <button class="rarr p" id="cPrev" data-ta="prev"><i data-ic="chevL"></i></button>\n      <div class="rail" id="cats"></div>\n      <button class="rarr n" id="cNext" data-ta="next"><i data-ic="chevR"></i></button>\n    </div>\n  </div>\n</section>\n<section class="sec" id="new" aria-labelledby="new-h">\n  <div class="wrap">\n    <div class="head rv-me"><div><span class="kick" data-t="new_k"></span><h2 id="new-h" data-t="new_h"></h2></div><div class="tabs" role="tablist" id="tabs"></div></div>\n    <div class="agebar" id="ageBar" hidden></div>\n    <div class="pgrid" id="newGrid"></div>\n    <button class="btn morebtn" id="moreBtn" hidden></button>\n  </div>\n</section>\n<section class="promo-sec" aria-label="Offers">\n  <div class="wrap"><div class="promos" id="promos"></div></div>\n</section>\n<section class="trust" aria-label="Services"><div class="wrap grid4" id="trust"></div></section>\n<section class="news" aria-labelledby="news-h">\n  <div id="leaves" aria-hidden="true"></div>\n  <div class="wrap">\n    <div><h2 id="news-h" data-t="news_h"></h2><span class="news-alt" data-t="news_alt"></span><p data-t="news_p"></p></div>\n    <div>\n      <div class="nlang" role="group" aria-label="Language"><span data-t="news_lang"></span><button type="button" data-lang="bn">\u09AC\u09BE\u0982\u09B2\u09BE</button><button type="button" data-lang="en">English</button></div>\n      <form class="nform" id="nlForm" novalidate><label class="sr" for="nlEmail">Email</label><i data-ic="mail" class="nfi"></i><input id="nlEmail" type="email" data-tp="news_ph" autocomplete="email"><button class="btn b-gold" type="submit" data-t="subscribe"></button></form>\n      <div class="nmsg" id="nlMsg" role="status"></div>\n    </div>\n  </div>\n</section>\n</div>\n</main>\n\n<footer class="ftr" id="help">\n  <div class="wrap">\n    <div class="fcols">\n      <div>\n        <a href="#top"><img class="lg brandLogo" data-logo="dark" src="" alt=""></a>\n        <p class="about" id="fAbout"></p>\n        <ul class="ci">\n          <li><i data-ic="pin"></i><span data-t="addr"></span></li>\n          <li><i data-ic="call"></i><span data-t="phone"></span></li>\n          <li><i data-ic="mail"></i><span data-t="email"></span></li>\n        </ul>\n        <div class="soc">\n          <a href="#top" aria-label="Facebook"><i data-ic="fb"></i></a>\n          <a href="#top" aria-label="Instagram"><i data-ic="ig"></i></a>\n          <a href="#top" aria-label="YouTube"><i data-ic="yt"></i></a>\n          <a href="#top" aria-label="TikTok"><i data-ic="tt"></i></a>\n        </div>\n      </div>\n      <div><h4 data-t="f_info"></h4><ul><li><a href="#help" data-t="l_about"></a></li><li><a href="#help" data-t="l_contact"></a></li><li><a href="#help" data-t="l_terms"></a></li><li><a href="#help" data-t="l_privacy"></a></li></ul></div>\n      <div><h4 data-t="f_shop"></h4><ul id="fCats"></ul></div>\n      <div><h4 data-t="f_support"></h4><ul><li><a href="#help" data-t="l_how"></a></li><li><a href="#track" data-t="track"></a></li><li><a href="#help" data-t="l_pay"></a></li><li><a href="#help" data-t="l_ship"></a></li><li><a href="#help" data-t="l_faq"></a></li><li><a href="#help" data-t="l_return"></a></li><li><a href="#help" data-t="l_exchange"></a></li><li><a href="#help" data-t="l_refund"></a></li><li><a href="#help" data-t="l_size"></a></li></ul></div>\n      <div><div class="trkc" id="trkc"></div></div>\n    </div>\n    <span class="wmark" id="wordmark" aria-hidden="true"></span>\n    <div class="fbot"><span id="fCopy"></span><div class="pays"><span data-t="cod"></span><span class="bk">bKash</span><span class="ng">Nagad</span><span class="rk">Rocket</span></div></div>\n  </div>\n</footer>\n\n<button class="minicart" id="miniCart" data-ta="cart"><span class="t"><i data-ic="bag"></i><span id="mcN"></span></span><span class="b" id="mcT"></span></button>\n<a class="fab" id="fabWa" href="#" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-ic="wa"></i></a>\n<button class="totop" id="toTop" data-ta="top"><i data-ic="up"></i></button>\n<a class="czbtn" href="#admin"><i data-ic="lock"></i><span data-t="admin_btn"></span></a>\n<nav class="tabbar" aria-label="Quick">\n  <a href="#top" class="on"><i data-ic="home"></i><span data-t="home"></span></a>\n  <button id="tbMenu"><i data-ic="grid"></i><span data-t="categories"></span></button>\n  <button id="tbSearch"><i data-ic="search"></i><span data-t="search"></span></button>\n  <button id="tbWish"><i data-ic="heart"></i><span data-t="wishlist"></span></button>\n  <button id="tbCart"><i data-ic="bag"></i><span data-t="cart"></span><i class="cnt em" id="tbCount">0</i></button>\n</nav>\n\n<div class="scrim" id="scrim"></div>\n\n<aside class="menu" id="menu" aria-hidden="true">\n  <div class="dhd"><img class="brandLogo" data-logo="light" src="" alt=""><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n  <nav id="mnav"></nav>\n</aside>\n\n<aside class="drawer" id="cart" aria-hidden="true">\n  <div class="dhd"><h2><span data-t="bag"></span> <small id="bagN">0</small></h2><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n  <div class="freebar" id="freebar"><p id="freeMsg"></p><div class="fb-track"><div class="fb-fill" id="fbFill"></div><span class="fb-truck" id="fbTruck"><i data-ic="truck"></i></span></div></div>\n  <div class="dbd" id="bagBody"></div>\n  <div class="dft" id="bagFoot">\n    <div class="seg" role="group"><button id="zIn" aria-pressed="true" data-t="inside"></button><button id="zOut" aria-pressed="false" data-t="outside"></button></div>\n    <div class="sum"><span data-t="subtotal"></span><span id="sub"></span></div>\n    <div class="sum" id="discRow" hidden><span data-t="discount"></span><span id="disc" style="color:var(--mint);font-weight:700"></span></div>\n    <div class="sum"><span data-t="delivery"></span><span id="del"></span></div>\n    <div class="sum tot"><span data-t="total"></span><span id="tot"></span></div>\n    <button class="btn b-em" id="checkout"><span data-t="checkout"></span><i data-ic="arrow"></i></button>\n    <a class="btn b-wa" id="bagWa" href="#" target="_blank" rel="noopener"><i data-ic="wa"></i><span data-t="wa_order"></span></a>\n  </div>\n</aside>\n\n<div class="modal" id="pm" role="dialog" aria-modal="true" aria-labelledby="pmName" aria-hidden="true">\n  <div class="gal">\n    <div class="mstage" id="mstage"><span class="stage-shadow"></span><div class="floaty" style="--d:5s"><img id="pmImg" src="" alt=""></div></div>\n    <div class="thumbs" id="pmThumbs"></div>\n    <div class="pmvid" id="pmVid" hidden></div>\n  </div>\n  <div class="minfo" id="pmInfo"></div>\n</div>\n\n<div class="search" id="search" aria-hidden="true">\n  <div class="wrap">\n    <div class="sfield"><i data-ic="search"></i><label class="sr" for="q">Search</label><input id="q" type="search" data-tp="search_ph" autocomplete="off"><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n    <div class="chips" id="chips"></div>\n    <div class="sres" id="sres"></div>\n  </div>\n</div>\n\n\n<div class="modal tk" id="trk" role="dialog" aria-modal="true" aria-labelledby="trkH" aria-hidden="true"><div class="tkin"><button class="x" data-close data-ta="close"><i data-ic="x"></i></button><h2 id="trkH" data-t="trk_h"></h2><p data-t="trk_p"></p><form class="tkf" id="trkForm" novalidate><label class="cf" for="trkRef"><span data-t="trk_ref"></span><input id="trkRef" autocapitalize="characters" placeholder="ST-XXXXXX"></label><label class="cf" for="trkPh"><span data-t="f_phone"></span><input id="trkPh" type="tel" inputmode="tel" placeholder="01XXXXXXXXX"></label><button class="btn b-em" type="submit"><span data-t="trk_btn"></span></button></form><div id="trkRes" aria-live="polite"></div></div></div>\n\n<div class="toast" id="toast" role="status"><span class="th" id="toTh"></span><span class="tx"><b id="toT"></b><span id="toS"></span></span><button class="go" id="toGo" hidden></button><span class="bar" id="toBar"></span></div>';
+var ADMIN_BODY = '<div class="ticker" id="tickerBar" aria-label="Announcements"><div class="track" id="ticker"></div></div>\n\n<header class="mast" id="top">\n  <div class="wrap">\n    <button class="act burger" id="openMenu" data-ta="menu"><i data-ic="menu"></i></button>\n    <nav class="navbar" aria-label="Categories"><div class="wrap"></div></nav>\n    <a href="#top" class="logo"><img class="brandLogo" data-logo="dark" src="" alt=""></a>\n    <div class="acts">\n      <div class="lang" role="group" aria-label="Language"><button data-lang="bn">\u09AC\u09BE\u0982</button><button data-lang="en">EN</button></div>\n    <button class="sbox" id="openSearch2" data-ta="search"><span id="typed"></span><b><i data-ic="search"></i></b></button>\n      <a class="act hide-m" href="#track"><i data-ic="pin"></i><span data-t="track"></span></a>\n      <button class="act hide-m" data-toastk="signin_soon"><i data-ic="user"></i><span data-t="signin"></span></button>\n      <button class="act" id="wishBtn"><i data-ic="heart"></i><span data-t="wishlist"></span><i class="cnt" id="wishCount" hidden>0</i></button>\n      <button class="act" id="openCart"><i data-ic="bag"></i><span data-t="cart"></span><i class="cnt em" id="cartCount">0</i></button>\n    </div>\n  </div>\n</header>\n\n\n<main>\n<section class="hero">\n  <div class="wrap htop" id="htop">\n    <div class="slider" id="slider" aria-roledescription="carousel" aria-label="Featured">\n      <div id="slides"></div>\n      <button class="sarr p" id="prev" data-ta="prev"><i data-ic="chevL"></i></button>\n      <button class="sarr n" id="next" data-ta="next"><i data-ic="chevR"></i></button>\n      <div class="sctl" id="dots"></div>\n      <div class="prog" id="prog"></div>\n    </div>\n    <div class="hside" id="hside"></div>\n  </div>\n</section>\n\n<!-- the sections below the slider: their order, texts and pictures come from the admin panel (parts/kids.js, renderHome) -->\n<div id="secs">\n<section class="sec" id="categories" aria-labelledby="cat-h">\n  <div class="wrap">\n    <div class="head center rv-me"><span class="kick" data-t="cat_k"></span><h2 id="cat-h" data-t="cat_h"></h2></div>\n    <div class="carousel">\n      <button class="rarr p" id="cPrev" data-ta="prev"><i data-ic="chevL"></i></button>\n      <div class="rail" id="cats"></div>\n      <button class="rarr n" id="cNext" data-ta="next"><i data-ic="chevR"></i></button>\n    </div>\n  </div>\n</section>\n<section class="sec" id="new" aria-labelledby="new-h">\n  <div class="wrap">\n    <div class="head rv-me"><div><span class="kick" data-t="new_k"></span><h2 id="new-h" data-t="new_h"></h2></div><div class="tabs" role="tablist" id="tabs"></div></div>\n    <div class="agebar" id="ageBar" hidden></div>\n    <div class="pgrid" id="newGrid"></div>\n    <button class="btn morebtn" id="moreBtn" hidden></button>\n  </div>\n</section>\n<section class="promo-sec" aria-label="Offers">\n  <div class="wrap"><div class="promos" id="promos"></div></div>\n</section>\n<section class="trust" aria-label="Services"><div class="wrap grid4" id="trust"></div></section>\n<section class="news" aria-labelledby="news-h">\n  <div id="leaves" aria-hidden="true"></div>\n  <div class="wrap">\n    <div><h2 id="news-h" data-t="news_h"></h2><span class="news-alt" data-t="news_alt"></span><p data-t="news_p"></p></div>\n    <div>\n      <div class="nlang" role="group" aria-label="Language"><span data-t="news_lang"></span><button type="button" data-lang="bn">\u09AC\u09BE\u0982\u09B2\u09BE</button><button type="button" data-lang="en">English</button></div>\n      <form class="nform" id="nlForm" novalidate><label class="sr" for="nlEmail">Email</label><i data-ic="mail" class="nfi"></i><input id="nlEmail" type="email" data-tp="news_ph" autocomplete="email"><button class="btn b-gold" type="submit" data-t="subscribe"></button></form>\n      <div class="nmsg" id="nlMsg" role="status"></div>\n    </div>\n  </div>\n</section>\n</div>\n</main>\n\n<footer class="ftr" id="help">\n  <div class="wrap">\n    <div class="fcols">\n      <div>\n        <a href="#top"><img class="lg brandLogo" data-logo="dark" src="" alt=""></a>\n        <p class="about" id="fAbout"></p>\n        <ul class="ci">\n          <li><i data-ic="pin"></i><span data-t="addr"></span></li>\n          <li><i data-ic="call"></i><span data-t="phone"></span></li>\n          <li><i data-ic="mail"></i><span data-t="email"></span></li>\n        </ul>\n        <div class="soc">\n          <a href="#top" aria-label="Facebook"><i data-ic="fb"></i></a>\n          <a href="#top" aria-label="Instagram"><i data-ic="ig"></i></a>\n          <a href="#top" aria-label="YouTube"><i data-ic="yt"></i></a>\n          <a href="#top" aria-label="TikTok"><i data-ic="tt"></i></a>\n        </div>\n      </div>\n      <div><h4 data-t="f_info"></h4><ul><li><a href="#help" data-t="l_about"></a></li><li><a href="#help" data-t="l_contact"></a></li><li><a href="#help" data-t="l_terms"></a></li><li><a href="#help" data-t="l_privacy"></a></li></ul></div>\n      <div><h4 data-t="f_shop"></h4><ul id="fCats"></ul></div>\n      <div><h4 data-t="f_support"></h4><ul><li><a href="#help" data-t="l_how"></a></li><li><a href="#track" data-t="track"></a></li><li><a href="#help" data-t="l_pay"></a></li><li><a href="#help" data-t="l_ship"></a></li><li><a href="#help" data-t="l_faq"></a></li><li><a href="#help" data-t="l_return"></a></li><li><a href="#help" data-t="l_exchange"></a></li><li><a href="#help" data-t="l_refund"></a></li><li><a href="#help" data-t="l_size"></a></li></ul></div>\n      <div><div class="trkc" id="trkc"></div></div>\n    </div>\n    <span class="wmark" id="wordmark" aria-hidden="true"></span>\n    <div class="fbot"><span id="fCopy"></span><div class="pays"><span data-t="cod"></span><span class="bk">bKash</span><span class="ng">Nagad</span><span class="rk">Rocket</span></div></div>\n  </div>\n</footer>\n\n<button class="minicart" id="miniCart" data-ta="cart"><span class="t"><i data-ic="bag"></i><span id="mcN"></span></span><span class="b" id="mcT"></span></button>\n<a class="fab" id="fabWa" href="#" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-ic="wa"></i></a>\n<button class="totop" id="toTop" data-ta="top"><i data-ic="up"></i></button>\n<a class="czbtn" href="#admin"><i data-ic="lock"></i><span data-t="admin_btn"></span></a>\n<nav class="tabbar" aria-label="Quick">\n  <a href="#top" class="on"><i data-ic="home"></i><span data-t="home"></span></a>\n  <button id="tbMenu"><i data-ic="grid"></i><span data-t="categories"></span></button>\n  <button id="tbSearch"><i data-ic="search"></i><span data-t="search"></span></button>\n  <button id="tbWish"><i data-ic="heart"></i><span data-t="wishlist"></span></button>\n  <button id="tbCart"><i data-ic="bag"></i><span data-t="cart"></span><i class="cnt em" id="tbCount">0</i></button>\n</nav>\n\n<div class="scrim" id="scrim"></div>\n\n<aside class="menu" id="menu" aria-hidden="true">\n  <div class="dhd"><img class="brandLogo" data-logo="light" src="" alt=""><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n  <nav id="mnav"></nav>\n</aside>\n\n<aside class="drawer" id="cart" aria-hidden="true">\n  <div class="dhd"><h2><span data-t="bag"></span> <small id="bagN">0</small></h2><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n  <div class="freebar" id="freebar"><p id="freeMsg"></p><div class="fb-track"><div class="fb-fill" id="fbFill"></div><span class="fb-truck" id="fbTruck"><i data-ic="truck"></i></span></div></div>\n  <div class="dbd" id="bagBody"></div>\n  <div class="dft" id="bagFoot">\n    <div class="seg" role="group"><button id="zIn" aria-pressed="true" data-t="inside"></button><button id="zOut" aria-pressed="false" data-t="outside"></button></div>\n    <div class="sum"><span data-t="subtotal"></span><span id="sub"></span></div>\n    <div class="sum" id="discRow" hidden><span data-t="discount"></span><span id="disc" style="color:var(--mint);font-weight:700"></span></div>\n    <div class="sum"><span data-t="delivery"></span><span id="del"></span></div>\n    <div class="sum tot"><span data-t="total"></span><span id="tot"></span></div>\n    <button class="btn b-em" id="checkout"><span data-t="checkout"></span><i data-ic="arrow"></i></button>\n    <a class="btn b-wa" id="bagWa" href="#" target="_blank" rel="noopener"><i data-ic="wa"></i><span data-t="wa_order"></span></a>\n  </div>\n</aside>\n\n<div class="modal" id="pm" role="dialog" aria-modal="true" aria-labelledby="pmName" aria-hidden="true">\n  <div class="gal">\n    <div class="mstage" id="mstage"><span class="stage-shadow"></span><div class="floaty" style="--d:5s"><img id="pmImg" src="" alt=""></div></div>\n    <div class="thumbs" id="pmThumbs"></div>\n    <div class="pmvid" id="pmVid" hidden></div>\n  </div>\n  <div class="minfo" id="pmInfo"></div>\n</div>\n\n<div class="search" id="search" aria-hidden="true">\n  <div class="wrap">\n    <div class="sfield"><i data-ic="search"></i><label class="sr" for="q">Search</label><input id="q" type="search" data-tp="search_ph" autocomplete="off"><button class="x" data-close data-ta="close"><i data-ic="x"></i></button></div>\n    <div class="chips" id="chips"></div>\n    <div class="sres" id="sres"></div>\n  </div>\n</div>\n\n\n<div class="modal tk" id="trk" role="dialog" aria-modal="true" aria-labelledby="trkH" aria-hidden="true"><div class="tkin"><button class="x" data-close data-ta="close"><i data-ic="x"></i></button><h2 id="trkH" data-t="trk_h"></h2><p data-t="trk_p"></p><form class="tkf" id="trkForm" novalidate><label class="cf" for="trkRef"><span data-t="trk_ref"></span><input id="trkRef" autocapitalize="characters" placeholder="ST-XXXXXX"></label><label class="cf" for="trkPh"><span data-t="f_phone"></span><input id="trkPh" type="tel" inputmode="tel" placeholder="01XXXXXXXXX"></label><button class="btn b-em" type="submit"><span data-t="trk_btn"></span></button></form><div id="trkRes" aria-live="polite"></div></div></div>\n\n<div class="toast" id="toast" role="status"><span class="th" id="toTh"></span><span class="tx"><b id="toT"></b><span id="toS"></span></span><button class="go" id="toGo" hidden></button><span class="bar" id="toBar"></span></div>\n\n<div id="admin" hidden>\n  <div class="a-login" id="aLogin">\n    <div class="lg-scene" aria-hidden="true">\n      <span class="lg-blob b1"></span><span class="lg-blob b2"></span><span class="lg-blob b3"></span>\n      <span class="lg-floor"></span>\n      <span class="lg-ring r1"></span><span class="lg-ring r2"></span><span class="lg-ring r3"></span>\n      <div class="lg-dots" id="lgDots"></div>\n      <div class="lg-fig f1" style="--k:22"><span class="floaty" style="--d:7s"><img data-alimg="k-bow" alt=""></span></div>\n      <div class="lg-fig f2" style="--k:34"><span class="floaty" style="--d:6s;--dl:.8s"><img data-alimg="k-jacket" alt=""></span></div>\n      <div class="lg-fig f3" style="--k:12"><span class="floaty" style="--d:8s;--dl:1.4s"><img data-alimg="k-floral" alt=""></span></div>\n      <div class="lg-fig f4" style="--k:16"><span class="floaty" style="--d:7.5s;--dl:.3s"><img data-alimg="k-blue" alt=""></span></div>\n    </div>\n    <div class="lg-stage">\n      <div class="lg-wrap">\n        <form class="a-lcard" id="aLoginForm" novalidate data-tilt="5">\n          <span class="lg-glare" aria-hidden="true"></span>\n          <div class="lg-head">\n            <span class="lg-badge"><img class="brandLogo" data-logo="dark" src="" alt=""></span>\n            <h1>Welcome back</h1>\n            <p class="al-sub">\u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u09AA\u09CD\u09AF\u09BE\u09A8\u09C7\u09B2\u09C7 \u09AA\u09CD\u09B0\u09AC\u09C7\u09B6 \u0995\u09B0\u09C1\u09A8</p>\n          </div>\n          <label class="lf" for="alEmail"><span>Email</span><span class="lfi"><i data-ic="mail"></i><input id="alEmail" type="email" autocomplete="username"></span></label>\n          <label class="lf" for="alPass"><span>Password</span><span class="lfi"><i data-ic="lock"></i><input id="alPass" type="password" autocomplete="current-password" placeholder="Enter password"><button type="button" class="pwt" data-pwtoggle aria-label="Show password"><i data-ic="eye"></i></button></span></label>\n          <label class="lf" for="alCode" hidden><span>\u09EC \u09B8\u0982\u0996\u09CD\u09AF\u09BE\u09B0 \u0995\u09CB\u09A1 \xB7 Code from your phone</span><span class="lfi"><i data-ic="phone"></i><input id="alCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="123456"></span></label>\n          <p class="err" id="alMsg" role="alert" hidden></p>\n          <button class="btn b-gold al-go" type="submit" id="alGo"><span class="sp" aria-hidden="true"></span><span class="tx">Sign in</span><i data-ic="arrow"></i></button>\n          <a class="lk al-back" href="#top">\u2190 Back to website</a>\n        </form>\n        <p class="lg-foot"><i data-ic="lock"></i>Secure admin area \xB7 \u09A8\u09BF\u09B0\u09BE\u09AA\u09A6 \u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u098F\u09B2\u09BE\u0995\u09BE</p>\n      </div>\n    </div>\n  </div>\n  <div class="a-shell" id="aShell" hidden>\n    <aside class="a-side" id="aSide" aria-label="Admin menu">\n      <div class="a-brand"><img class="brandLogo" data-logo="light" src="" alt=""><span>Admin</span></div>\n      <nav id="aNav"></nav>\n      <div class="a-sfoot"><a class="ni" href="#top"><span class="nic"><i data-ic="eye"></i></span><span>View website<small>\u0993\u09AF\u09BC\u09C7\u09AC\u09B8\u09BE\u0987\u099F \u09A6\u09C7\u0996\u09C1\u09A8</small></span></a><button class="ni" id="aLogout"><span class="nic"><i data-ic="logout"></i></span><span>Sign out<small>\u09AC\u09C7\u09B0 \u09B9\u09A8</small></span></button></div>\n    </aside>\n    <div class="a-main" id="aMain">\n      <header class="a-top">\n        <button class="mini a-burger" id="aBurger" aria-label="Open admin menu"><i data-ic="menu"></i></button>\n        <div class="a-tt"><span class="hello" id="aHello"></span><h1 id="aTitle"></h1><span id="aSub"></span></div>\n        <div class="a-tools">\n          <button class="a-bell" id="aBell" aria-label="Notifications"><i data-ic="bell"></i><i class="cnt" id="aBellN" hidden>0</i></button>\n          <a class="btn b-out sm a-view" href="#top"><i data-ic="eye"></i><span>View website</span></a>\n          <span class="av" title="Owner">O</span>\n        </div>\n      </header>\n      <div class="a-body" id="aBody"></div>\n      <section class="a-body" id="cz" hidden>\n        <p class="note2"><i data-ic="info"></i><span>Changes show on the website straight away. Open \u201CView website\u201D to see them.</span></p>\n        <div class="cztabs" role="tablist" id="czTabs"></div>\n        <div class="czb" id="czBody"></div>\n      </section>\n    </div>\n  </div>\n  <div class="a-scrim" id="aScrim"></div>\n  <aside class="a-drawer" id="aDrawer" aria-hidden="true" role="dialog" aria-labelledby="adT">\n    <span class="ad-grab" aria-hidden="true"></span><div class="dhd"><span class="adi" id="adI" aria-hidden="true"></span><div class="adtt"><span id="adS"></span><h2 id="adT"></h2></div><button class="x" data-adclose aria-label="Close"><i data-ic="x"></i></button></div>\n    <div class="adb" id="adB"></div>\n    <div class="adf" id="adF"></div>\n  </aside>\n  <div class="a-tip" id="aTip" hidden></div>\n</div>';
 
 // server/shell.ts
 function securityHeaders(req) {
-  const https = new URL(req.url).protocol === "https:";
+  const u = new URL(req.url), https = u.protocol === "https:";
+  const shop = !/^\/(admin|api)(\/|$)/.test(u.pathname);
   const csp = [
     "default-src 'self'",
-    "script-src 'self' https://connect.facebook.net",
+    shop ? "script-src 'self' https://connect.facebook.net" : "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
-    "connect-src 'self' https://www.facebook.com https://connect.facebook.net",
-    "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://www.facebook.com",
+    shop ? "connect-src 'self' https://www.facebook.com https://connect.facebook.net" : "connect-src 'self'",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.facebook.com",
     "worker-src 'self'",
     "manifest-src 'self'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    shop ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
     "object-src 'none'",
     ...https ? ["upgrade-insecure-requests"] : []
   ].join("; ");
@@ -6912,11 +6910,14 @@ function securityHeaders(req) {
     "content-security-policy": csp,
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "x-frame-options": "DENY",
-    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "x-frame-options": shop ? "SAMEORIGIN" : "DENY",
+    "cross-origin-opener-policy": shop ? "same-origin-allow-popups" : "same-origin",
+    "x-permitted-cross-domain-policies": "none",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), display-capture=()",
     ...https ? { "strict-transport-security": "max-age=63072000; includeSubDomains" } : {}
   };
 }
+var catSlug = (c) => String(c.en || "").toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || c.id;
 var safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 function imgUrl(origin, ref, isOrig = true) {
   if (ref && ref.startsWith("https://")) return ref;
@@ -6932,6 +6933,31 @@ function brandIconRefs(site, brand) {
   const touch = up(b2.appIcon) || up(b2.favicon) || (orig ? "/assets/icon-192.png" : "/brand/icon.svg");
   return { favicon, touch };
 }
+function themeVars(cfg) {
+  const t = cfg.home?.theme || {}, map = { ink: "--kink", acc: "--kacc", air: "--kair", sand: "--ksand", cream: "--kcream", photo: "--kph", brass: "--kbrass", bar: "--kbar" };
+  return Object.entries(map).filter(([k]) => /^#[0-9a-fA-F]{6}$/.test(t[k] || "")).map(([k, v]) => `${v}:${t[k]}`).join(";");
+}
+function heroPreload(cfg) {
+  const s = (cfg.slides || []).find((x) => x && x.on);
+  const ref = s && (s.kind === "offer" ? s.bgimg : s.img), up = (v) => /^\/m\/[A-Za-z0-9]+$/.test(v || "");
+  if (!up(ref)) return "";
+  const link = (u, w, media) => `<link rel="preload" as="image" href="${u}?w=${w}" media="${media}" fetchpriority="high">
+`;
+  return link(up(s.imgM) ? s.imgM : ref, 960, "(max-width:760px)") + link(ref, 1600, "(min-width:761px)");
+}
+async function sitemap(req) {
+  const o = siteOrigin(req), boot = await publicBoot();
+  const urls = ["/", ...boot.categories.filter((c) => c.on !== false && boot.products.some((p) => p.cat === c.id)).map((c) => "/c/" + encodeURIComponent(catSlug(c))), ...boot.products.map((p) => "/p/" + encodeURIComponent(p.id))];
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${escHtml(o + u)}</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=0, s-maxage=3600" } });
+}
+function robots(req) {
+  return new Response(`User-agent: *
+Disallow: /admin
+Disallow: /api/
+Sitemap: ${siteOrigin(req)}/sitemap.xml
+`, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=0, s-maxage=3600" } });
+}
 async function renderPage(req, route2) {
   const origin = siteOrigin(req);
   const boot = await publicBoot();
@@ -6939,8 +6965,8 @@ async function renderPage(req, route2) {
   const site = boot.settings.site || {};
   const B = site.brand || {}, lang = B.lang === "en" ? "en" : "bn", orig = brand === ORIG_BRAND;
   const fill = (s) => String(s || "").replace(/\{brand\}/g, () => brand);
-  let title = fill(B.title && B.title[lang]) || (lang === "bn" ? `${brand} \u2014 \u09AA\u09CD\u09B0\u09BF\u09AE\u09BF\u09AF\u09BC\u09BE\u09AE \u09AE\u09A1\u09C7\u09B8\u09CD\u099F \u09AB\u09CD\u09AF\u09BE\u09B6\u09A8` : `${brand} \u2014 Premium modest fashion in Bangladesh`);
-  let desc = fill(B.desc && B.desc[lang]) || `${brand}: burqa, abaya, hijab, three piece, kurti and festive wear. Cash on delivery all over Bangladesh.`;
+  let title = fill(B.title && B.title[lang]) || (lang === "bn" ? `${brand} | \u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09A6\u09C7\u09B0 \u099C\u09BE\u09AE\u09BE, \u099C\u09C1\u09A4\u09CB \u0993 \u0996\u09C7\u09B2\u09A8\u09BE` : `${brand} | Kids' clothes, shoes and toys`);
+  let desc = fill(B.desc && B.desc[lang]) || (lang === "bn" ? `${brand}: \u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09A6\u09C7\u09B0 \u099C\u09BE\u09AE\u09BE, \u099C\u09C1\u09A4\u09CB, \u0996\u09C7\u09B2\u09A8\u09BE \u0986\u09B0 \u09AC\u09C7\u09AC\u09BF \u0995\u09C7\u09AF\u09BC\u09BE\u09B0\u0964 \u09B8\u09BE\u09B0\u09BE \u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7 \u0995\u09CD\u09AF\u09BE\u09B6 \u0985\u09A8 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF\u0964` : `${brand}: kids' clothes, shoes, toys and baby care. Cash on delivery all over Bangladesh.`);
   let image = imgUrl(origin, B.shareImg || void 0, orig);
   let wide = !!B.shareImg;
   let ld = "";
@@ -6970,18 +6996,26 @@ async function renderPage(req, route2) {
       })}</script>`;
     } else status = 404;
   } else if (route2.kind === "category" && route2.id) {
-    const c = boot.categories.find((x) => x.id === route2.id);
+    const c = boot.categories.find((x) => catSlug(x) === route2.id || x.id === route2.id);
     if (c) {
+      route2.id = c.id;
       title = `${c.en} \xB7 ${c.bn} \u2014 ${brand}`;
-      path = `/c/${encodeURIComponent(c.id)}`;
+      path = `/c/${encodeURIComponent(catSlug(c))}`;
     } else status = 404;
   } else if (route2.kind === "admin") {
     title = `${brand} Admin`;
     path = "/admin";
   }
   const icons = brandIconRefs(site, brand);
-  const theme = /^#[0-9a-fA-F]{6}$/.test(B.theme || "") ? B.theme : "#0D2B26";
+  const theme = route2.kind !== "admin" && boot.cfg.home?.theme?.bar ? boot.cfg.home.theme.bar : /^#[0-9a-fA-F]{6}$/.test(B.theme || "") ? B.theme : "#3A2A22";
   const appShort = String(B.appShort || "").trim() || brand;
+  const admin = route2.kind === "admin";
+  const assets = admin ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Outfit:wght@400;500;600;700;800&family=Anek+Bangla:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/admin.css?v=${ADMIN_VER}">` : `<link rel="preload" href="/assets/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+${lang === "bn" ? `<link rel="preload" href="/assets/fonts/anek.woff2" as="font" type="font/woff2" crossorigin>
+` : ""}${route2.kind === "home" ? heroPreload(boot.cfg) : ""}<link rel="stylesheet" href="/assets/shop.css?v=${SHOP_VER}">
+<style>:root{${themeVars(boot.cfg)}}</style>`;
   const head = `<!doctype html>
 <html lang="${lang}" translate="no">
 <head>
@@ -7008,22 +7042,19 @@ ${wide ? `<meta property="og:image:width" content="1200">
 <link rel="icon" href="${escHtml(icons.favicon)}">
 <link rel="apple-touch-icon" href="${escHtml(icons.touch)}">
 ${ld}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Outfit:wght@400;500;600;700;800&family=Anek+Bangla:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/assets/app.css?v=${ASSET_VER}">
+${assets}
 <script id="boot" type="application/json">${safeJson({ ...boot, route: route2 })}</script>
-<script src="/assets/app.js?v=${ASSET_VER}" defer></script>
+<script src="/assets/${admin ? "admin" : "shop"}.js?v=${admin ? ADMIN_VER : SHOP_VER}" defer></script>
 </head>
 <body>
 `;
-  const html = head + BODY + "\n</body>\n</html>\n";
+  const html = head + (admin ? ADMIN_BODY : boot.cfg.tickerOn === false ? SHOP_BODY.replace('id="tickerBar"', 'id="tickerBar" hidden') : SHOP_BODY) + "\n</body>\n</html>\n";
   return new Response(html, {
     status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       // public pages are cached for a short time at the edge; admin never
-      "cache-control": route2.kind === "admin" ? "no-store" : "public, max-age=0, s-maxage=20, stale-while-revalidate=60",
+      ...admin ? { "cache-control": "no-store", "x-robots-tag": "noindex" } : status === 200 ? pageCache : { "cache-control": "public, max-age=0, s-maxage=20" },
       ...securityHeaders(req)
     }
   });
@@ -7190,11 +7221,635 @@ async function adminManifest() {
   return new Response(JSON.stringify(man), { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff" } });
 }
 
+// client-src/site/parts/home_def.json
+var home_def_default = {
+  home: {
+    v: 1,
+    theme: {
+      ink: "#3A2A22",
+      acc: "#96574D",
+      air: "#E3EAEC",
+      sand: "#F3ECE4",
+      cream: "#FBF8F3",
+      photo: "#F3F1EE",
+      brass: "#A8834F",
+      bar: "#2F211C"
+    },
+    head: "over",
+    dress: true,
+    wordmark: true,
+    ages: [
+      {
+        id: "0-12M",
+        bn: "\u09E6\u2013\u09E7\u09E8 \u09AE\u09BE\u09B8",
+        en: "0\u201312 months",
+        big: {
+          bn: "\u09E6\u2013\u09E7\u09E8",
+          en: "0\u201312"
+        },
+        u: {
+          bn: "\u09AE\u09BE\u09B8",
+          en: "months"
+        },
+        h: 80,
+        c: 0
+      },
+      {
+        id: "1-2Y",
+        bn: "\u09E7\u2013\u09E8 \u09AC\u099B\u09B0",
+        en: "1\u20132 years",
+        big: {
+          bn: "\u09E7\u2013\u09E8",
+          en: "1\u20132"
+        },
+        u: {
+          bn: "\u09AC\u099B\u09B0",
+          en: "years"
+        },
+        h: 92,
+        c: 52
+      },
+      {
+        id: "2-3Y",
+        bn: "\u09E8\u2013\u09E9 \u09AC\u099B\u09B0",
+        en: "2\u20133 years",
+        big: {
+          bn: "\u09E8\u2013\u09E9",
+          en: "2\u20133"
+        },
+        u: {
+          bn: "\u09AC\u099B\u09B0",
+          en: "years"
+        },
+        h: 98,
+        c: 54
+      },
+      {
+        id: "4-5Y",
+        bn: "\u09EA\u2013\u09EB \u09AC\u099B\u09B0",
+        en: "4\u20135 years",
+        big: {
+          bn: "\u09EA\u2013\u09EB",
+          en: "4\u20135"
+        },
+        u: {
+          bn: "\u09AC\u099B\u09B0",
+          en: "years"
+        },
+        h: 110,
+        c: 58
+      },
+      {
+        id: "6-7Y",
+        bn: "\u09EC\u2013\u09ED \u09AC\u099B\u09B0",
+        en: "6\u20137 years",
+        big: {
+          bn: "\u09EC\u2013\u09ED",
+          en: "6\u20137"
+        },
+        u: {
+          bn: "\u09AC\u099B\u09B0",
+          en: "years"
+        },
+        h: 122,
+        c: 62
+      },
+      {
+        id: "8-10Y",
+        bn: "\u09EE\u2013\u09E7\u09E6 \u09AC\u099B\u09B0",
+        en: "8\u201310 years",
+        big: {
+          bn: "\u09EE\u2013\u09E7\u09E6",
+          en: "8\u201310"
+        },
+        u: {
+          bn: "\u09AC\u099B\u09B0",
+          en: "years"
+        },
+        h: 140,
+        c: 70
+      }
+    ],
+    sections: [
+      {
+        id: "age",
+        type: "ages",
+        on: true,
+        h: {
+          bn: "\u09AC\u09AF\u09BC\u09B8 \u0985\u09A8\u09C1\u09AF\u09BE\u09AF\u09BC\u09C0 \u0995\u09BF\u09A8\u09C1\u09A8",
+          en: "Shop by age"
+        },
+        p: {
+          bn: "\u09AC\u09AF\u09BC\u09B8\u09C7 \u099A\u09BE\u09AA \u09A6\u09BF\u09A8, \u09B8\u09C7\u0987 \u09AE\u09BE\u09AA\u09C7\u09B0 \u09B8\u09AC\u0995\u09BF\u099B\u09C1 \u09A6\u09C7\u0996\u09C1\u09A8",
+          en: "Tap an age to see everything in that size"
+        }
+      },
+      {
+        id: "line",
+        type: "line",
+        on: true,
+        h: {
+          bn: "\u09A6\u09A1\u09BC\u09BF\u09A4\u09C7 \u09A8\u09A4\u09C1\u09A8 \u099C\u09BE\u09AE\u09BE",
+          en: "Fresh on the line"
+        },
+        p: {
+          bn: "\u099B\u09CB\u099F\u09CD\u099F \u09AE\u09A8\u09BF\u09A6\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u09AF\u09BE \u09AF\u09BE \u09A8\u09A4\u09C1\u09A8 \u098F\u09B8\u09C7\u099B\u09C7",
+          en: "New pieces for babies, toddlers and kids"
+        },
+        tag: {
+          bn: "\u09A8\u09A4\u09C1\u09A8 \u098F\u09B8\u09C7\u099B\u09C7",
+          en: "New arrivals"
+        },
+        btn: {
+          bn: "\u09B8\u09AC \u09A6\u09C7\u0996\u09C1\u09A8",
+          en: "See everything"
+        },
+        link: "all",
+        src: {
+          mode: "new",
+          cat: "",
+          ids: [],
+          max: 12
+        }
+      },
+      {
+        id: "rail",
+        type: "rail",
+        on: true,
+        h: {
+          bn: "\u09B8\u09AC\u09BE\u09B0 \u09AA\u099B\u09A8\u09CD\u09A6",
+          en: "Favourites"
+        },
+        p: {
+          bn: "\u09AA\u09CD\u09B0\u09A4\u09BF\u09A6\u09BF\u09A8\u09C7\u09B0 \u0995\u09BE\u09AA\u09A1\u09BC",
+          en: "Everyday wear"
+        },
+        src: {
+          mode: "top",
+          cat: "",
+          ids: [],
+          max: 9
+        }
+      },
+      {
+        id: "categories",
+        type: "cats",
+        on: true,
+        h: {
+          bn: "\u0995\u09CD\u09AF\u09BE\u099F\u09BE\u0997\u09B0\u09BF",
+          en: "Categories"
+        },
+        p: {
+          bn: "",
+          en: ""
+        }
+      },
+      {
+        id: "new",
+        type: "grid",
+        on: true,
+        h: {
+          bn: "\u09B8\u09AC \u09AA\u09CB\u09B6\u09BE\u0995 \u0993 \u0996\u09C7\u09B2\u09A8\u09BE",
+          en: "All clothes and toys"
+        },
+        p: {
+          bn: "",
+          en: ""
+        },
+        max: 12
+      },
+      {
+        id: "promos",
+        type: "promos",
+        on: false,
+        h: {
+          bn: "",
+          en: ""
+        },
+        p: {
+          bn: "",
+          en: ""
+        }
+      },
+      {
+        id: "close",
+        type: "close",
+        on: true,
+        h: {
+          bn: "\u0995\u09BE\u099B \u09A5\u09C7\u0995\u09C7 \u09A6\u09C7\u0996\u09C1\u09A8",
+          en: "A closer look"
+        },
+        p: {
+          bn: "\u0995\u09C7\u09A8\u09BE\u09B0 \u0986\u0997\u09C7 \u0995\u09BE\u09AA\u09A1\u09BC \u0986\u09B0 \u0995\u09BE\u099C \u09AD\u09BE\u09B2\u09CB \u0995\u09B0\u09C7 \u09A6\u09C7\u0996\u09C7 \u09A8\u09BF\u09A8\u0964 \u09AE\u09BE\u099D\u09C7\u09B0 \u09B9\u09BE\u09A4\u09B2\u099F\u09BE \u09A1\u09BE\u09A8\u09C7-\u09AC\u09BE\u09AE\u09C7 \u099F\u09BE\u09A8\u09C1\u09A8\u0964",
+          en: "See the fabric and the detail before you buy. Drag the handle left or right."
+        },
+        btn: {
+          bn: "\u098F\u0987 \u09AA\u09A3\u09CD\u09AF\u099F\u09BE \u09A6\u09C7\u0996\u09C1\u09A8",
+          en: "See this product"
+        },
+        pid: "",
+        img: "",
+        imgA: "",
+        imgB: ""
+      },
+      {
+        id: "look",
+        type: "look",
+        on: true,
+        h: {
+          bn: "\u098F\u0995\u09B8\u09BE\u09A5\u09C7 \u09B8\u09BE\u099C\u09BE\u09A8",
+          en: "Shop the look"
+        },
+        p: {
+          bn: "\u09AA\u09CD\u09B2\u09BE\u09B8 \u099A\u09BF\u09B9\u09CD\u09A8\u09C7 \u099A\u09BE\u09AA \u09A6\u09BF\u09A8, \u09AA\u09A3\u09CD\u09AF\u099F\u09BE \u0996\u09C1\u09B2\u09C7 \u09AF\u09BE\u09AC\u09C7",
+          en: "Tap a plus sign to open that piece"
+        },
+        looks: []
+      },
+      {
+        id: "fit",
+        type: "fit",
+        on: true,
+        h: {
+          bn: "\u0995\u09CB\u09A8 \u09B8\u09BE\u0987\u099C \u09B2\u09BE\u0997\u09AC\u09C7?",
+          en: "Which size fits?"
+        },
+        p: {
+          bn: "\u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09B0 \u0989\u099A\u09CD\u099A\u09A4\u09BE \u09A6\u09BF\u09A8, \u09B8\u09BE\u0987\u099C \u09AC\u09B2\u09C7 \u09A6\u09BF\u099A\u09CD\u099B\u09BF\u0964",
+          en: "Set your child's height and we will tell you the size."
+        },
+        img: "k-giraffe"
+      },
+      {
+        id: "info",
+        type: "cols",
+        on: true,
+        h: {
+          bn: "",
+          en: ""
+        },
+        p: {
+          bn: "",
+          en: ""
+        },
+        items: [
+          {
+            h: {
+              bn: "\u0986\u09AE\u09BE\u09A6\u09C7\u09B0 \u0995\u09A5\u09BE",
+              en: "About us"
+            },
+            p: {
+              bn: "{brand} \u09B6\u09C1\u09A7\u09C1 \u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09A6\u09C7\u09B0 \u09A6\u09CB\u0995\u09BE\u09A8: \u099C\u09BE\u09AE\u09BE, \u099C\u09C1\u09A4\u09CB, \u0996\u09C7\u09B2\u09A8\u09BE \u0986\u09B0 \u09AC\u09C7\u09AC\u09BF \u0995\u09C7\u09AF\u09BC\u09BE\u09B0, \u099C\u09A8\u09CD\u09AE \u09A5\u09C7\u0995\u09C7 \u09E7\u09E6 \u09AC\u099B\u09B0 \u09AA\u09B0\u09CD\u09AF\u09A8\u09CD\u09A4\u0964",
+              en: "{brand} is a shop just for children: clothes, shoes, toys and baby care, from newborn to 10 years."
+            }
+          },
+          {
+            h: {
+              bn: "\u0995\u09CB\u09A8 \u09AC\u09AF\u09BC\u09B8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF",
+              en: "Which ages"
+            },
+            p: {
+              bn: "\u099C\u09BE\u09AE\u09BE \u0986\u09B0 \u099C\u09C1\u09A4\u09CB \u09AC\u09AF\u09BC\u09B8 \u09A7\u09B0\u09C7 \u09B8\u09BE\u099C\u09BE\u09A8\u09CB\u0964 \u0989\u09AA\u09B0\u09C7\u09B0 \u09AC\u09AF\u09BC\u09B8\u09C7\u09B0 \u0998\u09B0\u09C7 \u099A\u09BE\u09AA \u09A6\u09BF\u09B2\u09C7\u0987 \u09B8\u09C7\u0987 \u09AE\u09BE\u09AA\u09C7\u09B0 \u09B8\u09AC\u0995\u09BF\u099B\u09C1 \u09A6\u09C7\u0996\u09BE\u09AC\u09C7\u0964",
+              en: "Clothes and shoes are sorted by age. Tap an age above to see everything in that size."
+            }
+          },
+          {
+            h: {
+              bn: "\u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF",
+              en: "Delivery"
+            },
+            p: {
+              bn: "\u09B8\u09BE\u09B0\u09BE \u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF\u0964 \u09A2\u09BE\u0995\u09BE\u09B0 \u09AD\u09BF\u09A4\u09B0\u09C7 \u09F3{inside}, \u09AC\u09BE\u0987\u09B0\u09C7 \u09F3{outside}\u0964 \u09A2\u09BE\u0995\u09BE\u09AF\u09BC \u09F3{free} \u09AC\u09BE \u09A4\u09BE\u09B0 \u09AC\u09C7\u09B6\u09BF \u0985\u09B0\u09CD\u09A1\u09BE\u09B0\u09C7 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF \u09AB\u09CD\u09B0\u09BF\u0964",
+              en: "We deliver all over Bangladesh. \u09F3{inside} inside Dhaka, \u09F3{outside} outside. Free inside Dhaka on orders of \u09F3{free} or more."
+            }
+          }
+        ]
+      },
+      {
+        id: "faq",
+        type: "faq",
+        on: true,
+        h: {
+          bn: "\u09B8\u09BE\u09A7\u09BE\u09B0\u09A3 \u09AA\u09CD\u09B0\u09B6\u09CD\u09A8",
+          en: "Common questions"
+        },
+        p: {
+          bn: "",
+          en: ""
+        },
+        items: [
+          {
+            h: {
+              bn: "\u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09B0 \u09B8\u09BE\u0987\u099C \u0995\u09C0\u09AD\u09BE\u09AC\u09C7 \u09AC\u09C1\u099D\u09AC?",
+              en: "How do I choose the size?"
+            },
+            p: {
+              bn: "\u0989\u099A\u09CD\u099A\u09A4\u09BE \u09AE\u09C7\u09AA\u09C7 \u09A8\u09BF\u09A8, \u09A4\u09BE\u09B0\u09AA\u09B0 \u0989\u09AA\u09B0\u09C7\u09B0 \u09B8\u09BE\u0987\u099C\u09C7\u09B0 \u0998\u09B0\u09C7 \u09B8\u09C7\u099F\u09BE \u09AC\u09B8\u09BE\u09A8\u0964 \u09A6\u09C1\u0987 \u09B8\u09BE\u0987\u099C\u09C7\u09B0 \u09AE\u09BE\u099D\u09BE\u09AE\u09BE\u099D\u09BF \u09B9\u09B2\u09C7 \u09AC\u09A1\u09BC\u099F\u09BE \u09A8\u09BF\u09A8\u0964",
+              en: "Measure your child's height and set it in the size finder above. Between two sizes, take the bigger one."
+            }
+          },
+          {
+            h: {
+              bn: "\u099F\u09BE\u0995\u09BE \u0995\u0996\u09A8 \u09A6\u09C7\u09AC?",
+              en: "When do I pay?"
+            },
+            p: {
+              bn: "\u0995\u09CD\u09AF\u09BE\u09B6 \u0985\u09A8 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF \u0986\u099B\u09C7, \u09AA\u09A3\u09CD\u09AF \u09B9\u09BE\u09A4\u09C7 \u09AA\u09C7\u09AF\u09BC\u09C7 \u099F\u09BE\u0995\u09BE \u09A6\u09BF\u09A8\u0964",
+              en: "Cash on delivery is available: pay when it arrives."
+            }
+          },
+          {
+            h: {
+              bn: "\u0985\u09B0\u09CD\u09A1\u09BE\u09B0 \u0995\u09CB\u09A5\u09BE\u09AF\u09BC \u0986\u099B\u09C7 \u099C\u09BE\u09A8\u09AC \u0995\u09C0\u09AD\u09BE\u09AC\u09C7?",
+              en: "How do I follow my order?"
+            },
+            p: {
+              bn: "\u0985\u09B0\u09CD\u09A1\u09BE\u09B0 \u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09A8\u09CD\u09B8 \u0986\u09B0 \u09AE\u09CB\u09AC\u09BE\u0987\u09B2 \u09A8\u09AE\u09CD\u09AC\u09B0 \u09A6\u09BF\u09AF\u09BC\u09C7 \u201C\u0985\u09B0\u09CD\u09A1\u09BE\u09B0 \u099F\u09CD\u09B0\u09CD\u09AF\u09BE\u0995\u201D-\u098F \u09A6\u09C7\u0996\u09C1\u09A8\u0964",
+              en: "Use Track Order with your order reference and mobile number."
+            }
+          }
+        ]
+      },
+      {
+        id: "trust",
+        type: "trust",
+        on: true,
+        h: {
+          bn: "",
+          en: ""
+        },
+        p: {
+          bn: "",
+          en: ""
+        },
+        items: [
+          {
+            ic: "truck",
+            h: {
+              bn: "\u09AB\u09CD\u09B0\u09BF \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF",
+              en: "Free delivery"
+            },
+            p: {
+              bn: "\u09A2\u09BE\u0995\u09BE\u09AF\u09BC \u09F3{free}+ \u0985\u09B0\u09CD\u09A1\u09BE\u09B0\u09C7",
+              en: "Inside Dhaka above \u09F3{free}"
+            }
+          },
+          {
+            ic: "cash",
+            h: {
+              bn: "\u0995\u09CD\u09AF\u09BE\u09B6 \u0985\u09A8 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF",
+              en: "Cash on delivery"
+            },
+            p: {
+              bn: "\u09AA\u09A3\u09CD\u09AF \u09B9\u09BE\u09A4\u09C7 \u09AA\u09C7\u09AF\u09BC\u09C7 \u099F\u09BE\u0995\u09BE \u09A6\u09BF\u09A8",
+              en: "Pay when it arrives"
+            }
+          },
+          {
+            ic: "wa",
+            h: {
+              bn: "WhatsApp \u0985\u09B0\u09CD\u09A1\u09BE\u09B0",
+              en: "WhatsApp order"
+            },
+            p: {
+              bn: "\u098F\u0995 \u09AE\u09C7\u09B8\u09C7\u099C\u09C7\u0987 \u0985\u09B0\u09CD\u09A1\u09BE\u09B0 \u0995\u09B0\u09C1\u09A8",
+              en: "Order in one message"
+            }
+          },
+          {
+            ic: "route",
+            h: {
+              bn: "\u09B8\u09B9\u099C \u099F\u09CD\u09B0\u09CD\u09AF\u09BE\u0995\u09BF\u0982",
+              en: "Easy tracking"
+            },
+            p: {
+              bn: "\u0985\u09B0\u09CD\u09A1\u09BE\u09B0\u09C7\u09B0 \u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09A7\u09BE\u09AA \u09A6\u09C7\u0996\u09C1\u09A8",
+              en: "Follow every step"
+            }
+          }
+        ]
+      },
+      {
+        id: "news",
+        type: "news",
+        on: true,
+        h: {
+          bn: "\u09A8\u09A4\u09C1\u09A8 \u099C\u09BE\u09AE\u09BE \u098F\u09B2\u09C7 \u09B8\u09AC\u09BE\u09B0 \u0986\u0997\u09C7 \u099C\u09BE\u09A8\u09C1\u09A8",
+          en: "Be first to see new arrivals"
+        },
+        p: {
+          bn: "\u0987\u09AE\u09C7\u0987\u09B2 \u09A6\u09BF\u09A8, \u09A8\u09A4\u09C1\u09A8 \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8 \u0986\u09B0 \u0985\u09AB\u09BE\u09B0 \u098F\u09B2\u09C7\u0987 \u099C\u09BE\u09A8\u09BE\u09AC\u0964",
+          en: "Leave your email and we will tell you about new clothes and offers."
+        }
+      }
+    ],
+    search: {
+      typed: {
+        bn: "\u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u09A1\u09CD\u09B0\u09C7\u09B8\n\u09B6\u09C0\u09A4\u09C7\u09B0 \u0995\u09BE\u09AA\u09A1\u09BC\n\u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09A6\u09C7\u09B0 \u099C\u09C1\u09A4\u09CB\n\u0996\u09C7\u09B2\u09A8\u09BE",
+        en: "Party dress\nWinter wear\nBaby shoes\nToys"
+      },
+      chips: {
+        bn: "",
+        en: ""
+      },
+      syn: "dress, frock, \u09AB\u09CD\u09B0\u0995, \u09A1\u09CD\u09B0\u09C7\u09B8, \u099C\u09BE\u09AE\u09BE, party, \u09AA\u09BE\u09B0\u09CD\u099F\u09BF\nshoe, shoes, \u099C\u09C1\u09A4\u09CB, \u099C\u09C1\u09A4\u09BE, sandal\ntoy, toys, \u0996\u09C7\u09B2\u09A8\u09BE, block, \u09AC\u09CD\u09B2\u0995\nwinter, \u09B6\u09C0\u09A4, \u09B6\u09C0\u09A4\u09C7\u09B0, jacket, \u099C\u09CD\u09AF\u09BE\u0995\u09C7\u099F, sweater, \u09B8\u09CB\u09AF\u09BC\u09C7\u099F\u09BE\u09B0\nsummer, \u0997\u09B0\u09AE, \u0997\u09B0\u09AE\u09C7\u09B0\ngirl, girls, \u09AE\u09C7\u09AF\u09BC\u09C7\nboy, boys, \u099B\u09C7\u09B2\u09C7, \u099B\u09C7\u09B2\u09C7\u09A6\u09C7\u09B0\nnewborn, \u09A8\u09AC\u099C\u09BE\u09A4\u0995, baby care, \u09AC\u09C7\u09AC\u09BF \u0995\u09C7\u09AF\u09BC\u09BE\u09B0, gift, \u0997\u09BF\u09AB\u099F, \u0989\u09AA\u09B9\u09BE\u09B0"
+    }
+  },
+  offer: {
+    on: true,
+    kind: "offer",
+    img: "",
+    bg: "cocoa",
+    art: [],
+    pill: {
+      bn: "\u099B\u09CB\u099F\u09CD\u099F \u09AE\u09A8\u09BF\u09A6\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF",
+      en: "For your little ones"
+    },
+    h: {
+      bn: "\u099B\u09BE\u09A1\u09BC",
+      en: "OFF"
+    },
+    p: {
+      bn: "\u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A",
+      en: "UP TO"
+    },
+    btn: {
+      bn: "\u0985\u09AB\u09BE\u09B0 \u09A6\u09C7\u0996\u09C1\u09A8",
+      en: "See the offers"
+    },
+    link: "sale"
+  },
+  cfg: {
+    v: 3,
+    skin: "kids",
+    btn: "ghorer",
+    tickerOn: true,
+    interval: 6,
+    brand: {
+      name: "Kids Shop",
+      logo: ""
+    },
+    delivery: {
+      inside: 80,
+      outside: 120,
+      free: 2500
+    },
+    ticker: [
+      {
+        bn: "\u09A2\u09BE\u0995\u09BE\u09AF\u09BC \u09F3{free}+ \u0985\u09B0\u09CD\u09A1\u09BE\u09B0\u09C7 \u09AB\u09CD\u09B0\u09BF \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF",
+        en: "Free delivery inside Dhaka above \u09F3{free}"
+      },
+      {
+        bn: "\u09B8\u09BE\u09B0\u09BE \u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7 \u0995\u09CD\u09AF\u09BE\u09B6 \u0985\u09A8 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF",
+        en: "Cash on Delivery all over Bangladesh"
+      },
+      {
+        bn: "\u09B8\u09BE\u0987\u099C \u09A8\u09BF\u09AF\u09BC\u09C7 \u09AA\u09CD\u09B0\u09B6\u09CD\u09A8? WhatsApp-\u098F \u099C\u09BF\u099C\u09CD\u099E\u09C7\u09B8 \u0995\u09B0\u09C1\u09A8",
+        en: "Not sure about the size? Ask us on WhatsApp"
+      }
+    ],
+    slides: [
+      {
+        on: true,
+        kind: "offer",
+        img: "",
+        bg: "cocoa",
+        art: [],
+        pill: {
+          bn: "\u099B\u09CB\u099F\u09CD\u099F \u09AE\u09A8\u09BF\u09A6\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF",
+          en: "For your little ones"
+        },
+        h: {
+          bn: "\u099B\u09BE\u09A1\u09BC",
+          en: "OFF"
+        },
+        p: {
+          bn: "\u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A",
+          en: "UP TO"
+        },
+        btn: {
+          bn: "\u0985\u09AB\u09BE\u09B0 \u09A6\u09C7\u0996\u09C1\u09A8",
+          en: "See the offers"
+        },
+        link: "sale"
+      },
+      {
+        on: true,
+        kind: "",
+        img: "",
+        imgM: "",
+        bg: "rose",
+        art: [
+          "k-bow",
+          "k-blue",
+          "k-pink"
+        ],
+        pill: {
+          bn: "\u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8",
+          en: "Party collection"
+        },
+        h: {
+          bn: "\u099C\u09A8\u09CD\u09AE\u09A6\u09BF\u09A8\u09C7\u09B0 \u09B8\u09BE\u099C, \u0986\u09B0\u09BE\u09AE\u09C7\u09B0 \u0995\u09BE\u09AA\u09A1\u09BC\u09C7",
+          en: "Birthday best, comfy enough to dance in"
+        },
+        p: {
+          bn: "\u09AC\u09CB, \u09A8\u09C7\u099F \u0986\u09B0 \u09B2\u09C7\u09B8\u09C7\u09B0 \u09A1\u09CD\u09B0\u09C7\u09B8, \u09B8\u09BE\u09A5\u09C7 \u09AE\u09BE\u09A8\u09BE\u09A8\u09B8\u0987 \u099C\u09C1\u09A4\u09CB\u0964",
+          en: "Bows, tulle and lace, with shoes to match."
+        },
+        btn: {
+          bn: "\u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u09A1\u09CD\u09B0\u09C7\u09B8 \u09A6\u09C7\u0996\u09C1\u09A8",
+          en: "Shop party dresses"
+        },
+        link: "party"
+      },
+      {
+        on: true,
+        kind: "",
+        img: "",
+        imgM: "",
+        bg: "slate",
+        art: [
+          "k-bunny",
+          "k-jacket",
+          "k-floral"
+        ],
+        pill: {
+          bn: "\u09B6\u09C0\u09A4\u09C7\u09B0 \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8",
+          en: "Winter collection"
+        },
+        h: {
+          bn: "\u09B6\u09C0\u09A4\u09C7 \u0989\u09B7\u09CD\u09A3, \u09B8\u09BE\u09B0\u09BE\u09A6\u09BF\u09A8 \u0996\u09C7\u09B2\u09BE",
+          en: "Warm all winter, ready to play"
+        },
+        p: {
+          bn: "\u09A6\u09CC\u09A1\u09BC\u099D\u09BE\u0981\u09AA\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u09A8\u09B0\u09AE, \u0986\u09B0\u09BE\u09AE\u09C7\u09B0 \u09B6\u09C0\u09A4\u09C7\u09B0 \u0995\u09BE\u09AA\u09A1\u09BC\u0964",
+          en: "Soft winter clothes made for running around."
+        },
+        btn: {
+          bn: "\u09B6\u09C0\u09A4\u09C7\u09B0 \u0995\u09BE\u09AA\u09A1\u09BC \u09A6\u09C7\u0996\u09C1\u09A8",
+          en: "Shop winter wear"
+        },
+        link: "girls-winter"
+      }
+    ],
+    promos: [
+      {
+        on: true,
+        img: "k-car",
+        bg: "mint",
+        k: {
+          bn: "\u0996\u09C7\u09B2\u09A4\u09C7 \u0996\u09C7\u09B2\u09A4\u09C7 \u09B6\u09C7\u0996\u09BE",
+          en: "Play and learn"
+        },
+        h: {
+          bn: "\u09A8\u09A4\u09C1\u09A8 \u0996\u09C7\u09B2\u09A8\u09BE",
+          en: "New toys"
+        },
+        link: "toys"
+      },
+      {
+        on: true,
+        img: "k-pink",
+        bg: "rose",
+        k: {
+          bn: "\u099B\u09CB\u099F\u09CD\u099F \u09AA\u09BE\u09AF\u09BC\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF",
+          en: "For little feet"
+        },
+        h: {
+          bn: "\u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u099C\u09C1\u09A4\u09CB",
+          en: "Party shoes"
+        },
+        link: "shoes"
+      }
+    ],
+    bb: {
+      h: {
+        bn: "",
+        en: ""
+      },
+      line: {
+        bn: "",
+        en: ""
+      }
+    }
+  },
+  pages: {
+    about: {
+      bn: "{brand} \u09B6\u09C1\u09A7\u09C1 \u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09A6\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u098F\u0995\u099F\u09BE \u09A6\u09CB\u0995\u09BE\u09A8\u0964 \u099C\u09BE\u09AE\u09BE, \u099C\u09C1\u09A4\u09CB, \u0996\u09C7\u09B2\u09A8\u09BE \u0986\u09B0 \u09AC\u09C7\u09AC\u09BF \u0995\u09C7\u09AF\u09BC\u09BE\u09B0, \u099C\u09A8\u09CD\u09AE \u09A5\u09C7\u0995\u09C7 \u09E7\u09E6 \u09AC\u099B\u09B0 \u09AA\u09B0\u09CD\u09AF\u09A8\u09CD\u09A4 \u099B\u09CB\u099F\u09CD\u099F \u09AE\u09A8\u09BF\u09B0 \u09B8\u09AC\u0995\u09BF\u099B\u09C1 \u098F\u0996\u09BE\u09A8\u09C7 \u09AA\u09BE\u09AC\u09C7\u09A8\u0964\n\n## \u0986\u09AE\u09BE\u09A6\u09C7\u09B0 \u09AA\u09CD\u09B0\u09A4\u09BF\u09B6\u09CD\u09B0\u09C1\u09A4\u09BF\n- \u099B\u09AC\u09BF\u09A4\u09C7 \u09AF\u09BE \u09A6\u09C7\u0996\u09AC\u09C7\u09A8, \u09B9\u09BE\u09A4\u09C7 \u09A4\u09BE-\u0987 \u09AA\u09BE\u09AC\u09C7\u09A8\n- \u09AC\u09AF\u09BC\u09B8 \u0986\u09B0 \u0989\u099A\u09CD\u099A\u09A4\u09BE \u09AE\u09BF\u09B2\u09BF\u09AF\u09BC\u09C7 \u09B8\u09BE\u0987\u099C \u09AC\u09BE\u099B\u09A4\u09C7 \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF\n- \u09B8\u09BE\u09B0\u09BE \u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7 \u0995\u09CD\u09AF\u09BE\u09B6 \u0985\u09A8 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF\n- \u0985\u09B0\u09CD\u09A1\u09BE\u09B0\u09C7\u09B0 \u09AA\u09B0\u0993 \u09AB\u09CB\u09A8 \u0986\u09B0 WhatsApp-\u098F \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF",
+      en: "{brand} is a shop just for children. Clothes, shoes, toys and baby care, from newborn to 10 years.\n\n## Our promise\n- What you see in the photo is what you get\n- Help choosing the size by age and height\n- Cash on delivery all over Bangladesh\n- Help by phone and WhatsApp after you order"
+    },
+    size: {
+      bn: "\u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09B0 \u09AC\u09AF\u09BC\u09B8 \u0986\u09B0 \u0989\u099A\u09CD\u099A\u09A4\u09BE \u09AE\u09BF\u09B2\u09BF\u09AF\u09BC\u09C7 \u09B8\u09BE\u0987\u099C \u09AC\u09BE\u099B\u09C1\u09A8\u0964 \u09AC\u09AF\u09BC\u09B8 \u0986\u09B0 \u0989\u099A\u09CD\u099A\u09A4\u09BE \u0986\u09B2\u09BE\u09A6\u09BE \u09B8\u09BE\u0987\u099C \u09A6\u09C7\u0996\u09BE\u09B2\u09C7 \u0989\u099A\u09CD\u099A\u09A4\u09BE\u099F\u09BE \u09A7\u09B0\u09C1\u09A8\u0964",
+      en: "Choose the size by age and height. If the two point to different sizes, go by height."
+    }
+  }
+};
+
 // server/seed-data.ts
-var DEFAULT_CFG = { "v": 3, "skin": "emerald", "tickerOn": true, "interval": 6.5, "brand": { "name": "Sitraya", "logo": "" }, "delivery": { "inside": 80, "outside": 150, "free": 2e3 }, "ticker": [{ "bn": "\u09A2\u09BE\u0995\u09BE\u09AF\u09BC \u09F3\u09E8,\u09E6\u09E6\u09E6+ \u0985\u09B0\u09CD\u09A1\u09BE\u09B0\u09C7 \u09AB\u09CD\u09B0\u09BF \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF", "en": "Free delivery inside Dhaka above \u09F32,000" }, { "bn": "\u09B8\u09BE\u09B0\u09BE \u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7 \u0995\u09CD\u09AF\u09BE\u09B6 \u0985\u09A8 \u09A1\u09C7\u09B2\u09BF\u09AD\u09BE\u09B0\u09BF", "en": "Cash on Delivery all over Bangladesh" }, { "bn": "\u09A8\u09A4\u09C1\u09A8 \u09AA\u09CD\u09B0\u09BF\u09AE\u09BF\u09AF\u09BC\u09BE\u09AE \u09AC\u09CB\u09B0\u0995\u09BE \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8 \u098F\u09B8\u09C7\u099B\u09C7", "en": "The new premium burka collection is here" }, { "bn": "WhatsApp-\u098F \u09B8\u09B9\u099C\u09C7\u0987 \u0985\u09B0\u09CD\u09A1\u09BE\u09B0 \u0995\u09B0\u09C1\u09A8", "en": "Order easily on WhatsApp" }], "slides": [{ "on": true, "img": "cover", "bg": "noir", "art": [], "pill": { "bn": "", "en": "" }, "h": { "bn": "", "en": "" }, "p": { "bn": "", "en": "" }, "btn": { "bn": "\u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8 \u09A6\u09C7\u0996\u09C1\u09A8", "en": "Shop the Collection" }, "link": "abaya" }, { "on": true, "img": "", "bg": "emerald", "art": ["b2", "b1", "n2"], "pill": { "bn": "\u09A8\u09A4\u09C1\u09A8 \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8", "en": "New Collection" }, "h": { "bn": "\u09AC\u09CB\u09B0\u0995\u09BE \u0993 \u0986\u09AC\u09BE\u09AF\u09BC\u09BE", "en": "Burqa & Abaya" }, "p": { "bn": "\u09AA\u09CD\u09B0\u09A4\u09BF\u09A6\u09BF\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u0986\u09B0\u09BE\u09AE\u09A6\u09BE\u09AF\u09BC\u0995, \u0989\u09CE\u09B8\u09AC\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u0985\u09AD\u09BF\u099C\u09BE\u09A4\u0964 \u09AC\u09C7\u099B\u09C7 \u09A8\u09BF\u09A8 \u0986\u09AA\u09A8\u09BE\u09B0 \u09AA\u099B\u09A8\u09CD\u09A6\u09C7\u09B0 \u09A1\u09BF\u099C\u09BE\u0987\u09A8\u0964", "en": "Comfortable for every day, refined for every occasion. Find the design that is yours." }, "btn": { "bn": "\u098F\u0996\u09A8\u0987 \u0995\u09BF\u09A8\u09C1\u09A8", "en": "Shop Now" }, "link": "abaya" }, { "on": true, "img": "", "bg": "plum", "art": ["b4", "x-hijab-teal", "b1"], "pill": { "bn": "\u09A8\u09B0\u09AE \u0993 \u0986\u09B0\u09BE\u09AE\u09A6\u09BE\u09AF\u09BC\u0995", "en": "Soft & Breathable" }, "h": { "bn": "\u09B9\u09BF\u099C\u09BE\u09AC \u0993 \u0996\u09BF\u09AE\u09BE\u09B0", "en": "Hijab & Khimar" }, "p": { "bn": "\u09A8\u09B0\u09AE \u09AB\u09C7\u09AC\u09CD\u09B0\u09BF\u0995 \u0986\u09B0 \u09AE\u09BE\u09A8\u09BE\u09A8\u09B8\u0987 \u09B0\u0999\u09C7 \u09B8\u09BE\u099C\u09BE\u09A8\u09CB \u09B9\u09BF\u099C\u09BE\u09AC \u0993 \u0996\u09BF\u09AE\u09BE\u09B0 \u09B8\u09C7\u099F\u0964", "en": "Hijab and khimar sets in soft fabrics and easy colours." }, "btn": { "bn": "\u098F\u0996\u09A8\u0987 \u0995\u09BF\u09A8\u09C1\u09A8", "en": "Shop Now" }, "link": "hijab" }, { "on": true, "img": "", "bg": "teal", "art": ["n1", "b3", "n5"], "pill": { "bn": "\u09AC\u09BF\u09B6\u09C7\u09B7 \u099B\u09BE\u09A1\u09BC", "en": "Special Offer" }, "h": { "bn": "\u09A5\u09CD\u09B0\u09BF-\u09AA\u09BF\u09B8 \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8", "en": "Three Piece" }, "p": { "bn": "\u0990\u09A4\u09BF\u09B9\u09CD\u09AF \u0986\u09B0 \u0986\u09A7\u09C1\u09A8\u09BF\u0995\u09A4\u09BE\u09B0 \u09AE\u09C7\u09B2\u09AC\u09A8\u09CD\u09A7\u09A8, \u0989\u09CE\u09B8\u09AC \u09A5\u09C7\u0995\u09C7 \u0985\u09AB\u09BF\u09B8 \u09B8\u09AC \u099C\u09BE\u09AF\u09BC\u0997\u09BE\u09AF\u09BC \u09AE\u09BE\u09A8\u09BE\u09A8\u09B8\u0987\u0964", "en": "Tradition meets modern cuts, from festivals to the office." }, "btn": { "bn": "\u098F\u0996\u09A8\u0987 \u0995\u09BF\u09A8\u09C1\u09A8", "en": "Shop Now" }, "link": "three" }], "promos": [{ "on": true, "img": "b5", "bg": "rose", "k": { "bn": "\u09A8\u09A4\u09C1\u09A8 \u09B0\u0999\u09C7", "en": "New colours" }, "h": { "bn": "\u0995\u09C1\u09B0\u09CD\u09A4\u09BF \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8", "en": "Kurti Collection" }, "link": "kurti" }, { "on": true, "img": "n8", "bg": "gold", "k": { "bn": "\u099B\u09CB\u099F\u09CD\u099F \u09AE\u09A8\u09BF\u09A6\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF", "en": "For little ones" }, "h": { "bn": "\u0995\u09BF\u09A1\u09B8 \u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u0993\u09AF\u09BC\u09CD\u09AF\u09BE\u09B0", "en": "Kids' Party Wear" }, "link": "kids" }, { "on": true, "img": "b6", "bg": "mint", "k": { "bn": "\u0989\u09CE\u09B8\u09AC\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF", "en": "For celebrations" }, "h": { "bn": "\u09AA\u09BE\u099E\u09CD\u099C\u09BE\u09AC\u09BF \u0995\u09BE\u09B2\u09C7\u0995\u09B6\u09A8", "en": "Panjabi Collection" }, "link": "men" }], "bb": { "h": { "bn": "\u09B6\u09BE\u09B2\u09C0\u09A8\u09A4\u09BE\u09AF\u09BC \u09B8\u09CC\u09A8\u09CD\u09A6\u09B0\u09CD\u09AF", "en": "Beauty in Modesty" }, "line": { "bn": "\u0986\u09A4\u09CD\u09AE\u09AC\u09BF\u09B6\u09CD\u09AC\u09BE\u09B8\u09C7 \u09AA\u09B0\u09BF\u099A\u09AF\u09BC, \u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09AC\u09CB\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF", "en": "Confidence, for every sister" } }, "btn": "ghorer" };
-var DEFAULT_CATEGORIES = [{ "id": "abaya", "bn": "\u09AC\u09CB\u09B0\u0995\u09BE \u0993 \u0986\u09AC\u09BE\u09AF\u09BC\u09BE", "en": "Burqa & Abaya", "img": "b1", "tint": "#EFE6D6" }, { "id": "three", "bn": "\u09A5\u09CD\u09B0\u09BF-\u09AA\u09BF\u09B8", "en": "Three Piece", "img": "n1", "tint": "#E1EEE8" }, { "id": "hijab", "bn": "\u09B9\u09BF\u099C\u09BE\u09AC \u0993 \u0996\u09BF\u09AE\u09BE\u09B0", "en": "Hijab & Khimar", "img": "b4", "tint": "#F5E3EA" }, { "id": "kurti", "bn": "\u0995\u09C1\u09B0\u09CD\u09A4\u09BF", "en": "Kurti", "img": "b5", "tint": "#FBE5E3" }, { "id": "women", "bn": "\u09A8\u09BE\u09B0\u09C0\u09A6\u09C7\u09B0 \u09AA\u09CB\u09B6\u09BE\u0995", "en": "Women's Wear", "img": "x-womens", "tint": "#E8E8EC" }, { "id": "men", "bn": "\u09AA\u09C1\u09B0\u09C1\u09B7\u09A6\u09C7\u09B0 \u09AA\u09CB\u09B6\u09BE\u0995", "en": "Men's Fashion", "img": "b6", "tint": "#E3EDE7" }, { "id": "kids", "bn": "\u09B6\u09BF\u09B6\u09C1\u09A6\u09C7\u09B0 \u09AA\u09CB\u09B6\u09BE\u0995", "en": "Kids", "img": "b7", "tint": "#FCE6EC" }];
+var DEFAULT_CFG = { ...home_def_default.cfg, home: home_def_default.home };
+var DEFAULT_CATEGORIES = [{ "id": "girls-winter", "bn": "\u09AE\u09C7\u09AF\u09BC\u09C7\u09A6\u09C7\u09B0 \u09B6\u09C0\u09A4\u09C7\u09B0 \u09AA\u09CB\u09B6\u09BE\u0995", "en": "Girls' Winter", "img": "k-bunny", "tint": "#F3F1EE", "short": { "bn": "\u09AE\u09C7\u09AF\u09BC\u09C7", "en": "Girls" } }, { "id": "boys-winter", "bn": "\u099B\u09C7\u09B2\u09C7\u09A6\u09C7\u09B0 \u09B6\u09C0\u09A4\u09C7\u09B0 \u09AA\u09CB\u09B6\u09BE\u0995", "en": "Boys' Winter", "img": "k-jacket", "tint": "#F3F1EE", "short": { "bn": "\u099B\u09C7\u09B2\u09C7", "en": "Boys" } }, { "id": "party", "bn": "\u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u09A1\u09CD\u09B0\u09C7\u09B8", "en": "Party Dresses", "img": "k-blue", "tint": "#F3F1EE", "short": { "bn": "\u09AA\u09BE\u09B0\u09CD\u099F\u09BF", "en": "Party" } }, { "id": "summer", "bn": "\u0997\u09B0\u09AE\u09C7\u09B0 \u09AA\u09CB\u09B6\u09BE\u0995", "en": "Summer Wear", "img": "k-summer", "tint": "#F3F1EE", "short": { "bn": "\u0997\u09B0\u09AE", "en": "Summer" } }, { "id": "shoes", "bn": "\u09AC\u09BE\u099A\u09CD\u099A\u09BE\u09A6\u09C7\u09B0 \u099C\u09C1\u09A4\u09CB", "en": "Baby Shoes", "img": "k-pink", "tint": "#F3F1EE", "short": { "bn": "\u099C\u09C1\u09A4\u09CB", "en": "Shoes" } }, { "id": "toys", "bn": "\u0996\u09C7\u09B2\u09A8\u09BE", "en": "Toys", "img": "k-car", "tint": "#F3F1EE", "short": { "bn": "\u0996\u09C7\u09B2\u09A8\u09BE", "en": "Toys" } }, { "id": "baby", "bn": "\u09AC\u09C7\u09AC\u09BF \u0995\u09C7\u09AF\u09BC\u09BE\u09B0", "en": "Baby Care", "img": "k-care", "tint": "#F3F1EE", "short": { "bn": "\u09AC\u09C7\u09AC\u09BF", "en": "Baby" } }];
 var DEFAULT_SETTINGS = { "store": { "phone": "", "whatsapp": "", "email": "", "addr": { "bn": "", "en": "" }, "domain": "" }, "pay": { "cod": { "on": true }, "bkash": { "on": false, "num": "" }, "nagad": { "on": false, "num": "" }, "rocket": { "on": false, "num": "" } }, "lowStock": 3, "reviewsApprove": true, "notif": { "order": true, "stock": true, "cancel": true, "review": true, "telegramChat": "" }, "meta": { "pixel": "", "test": "", "pixelOn": false, "capiOn": false, "testMode": true, "events": { "PageView": true, "ViewContent": true, "Search": true, "AddToCart": true, "InitiateCheckout": true, "AddPaymentInfo": false, "Purchase": true } } };
-var DEMO_PRODUCTS = [{ "id": "n1", "en": "Noor Embroidered Three Piece", "bn": "\u09A8\u09C2\u09B0 \u098F\u09AE\u09AC\u09CD\u09B0\u09AF\u09BC\u09A1\u09BE\u09B0\u09BF \u09A5\u09CD\u09B0\u09BF-\u09AA\u09BF\u09B8", "cat": "three", "price": 3450, "sale": 2950, "sizes": ["M", "L", "XL"], "colors": ["#0F4A3F", "#7A2540", "#8DB3C2"], "tint": "#E1EEE8", "isNew": 1, "top": 1, "den": "Emerald cotton kameez with gold-tone neckline embroidery, a soft printed dupatta and matching salwar.", "dbn": "\u0997\u09CB\u09B2\u09CD\u09A1\u09C7\u09A8 \u098F\u09AE\u09AC\u09CD\u09B0\u09AF\u09BC\u09A1\u09BE\u09B0\u09BF \u0995\u09B0\u09BE \u098F\u09AE\u09BE\u09B0\u09C7\u09B2\u09CD\u09A1 \u0995\u099F\u09A8 \u0995\u09BE\u09AE\u09BF\u099C, \u09A8\u09B0\u09AE \u09AA\u09CD\u09B0\u09BF\u09A8\u09CD\u099F\u09C7\u09A1 \u0993\u09A1\u09BC\u09A8\u09BE \u0986\u09B0 \u09AE\u09CD\u09AF\u09BE\u099A\u09BF\u0982 \u09B8\u09BE\u09B2\u09CB\u09AF\u09BC\u09BE\u09B0\u0964", "sku": "ST-TH-101", "status": "active", "img": "n1", "cost": 1620, "variants": [{ "sku": "ST-TH-101-M-1", "size": "M", "color": "#0F4A3F", "stock": 6 }, { "sku": "ST-TH-101-M-2", "size": "M", "color": "#7A2540", "stock": 6 }, { "sku": "ST-TH-101-M-3", "size": "M", "color": "#8DB3C2", "stock": 4 }, { "sku": "ST-TH-101-L-1", "size": "L", "color": "#0F4A3F", "stock": 3 }, { "sku": "ST-TH-101-L-2", "size": "L", "color": "#7A2540", "stock": 7 }, { "sku": "ST-TH-101-L-3", "size": "L", "color": "#8DB3C2", "stock": 12 }, { "sku": "ST-TH-101-XL-1", "size": "XL", "color": "#0F4A3F", "stock": 0 }, { "sku": "ST-TH-101-XL-2", "size": "XL", "color": "#7A2540", "stock": 5 }, { "sku": "ST-TH-101-XL-3", "size": "XL", "color": "#8DB3C2", "stock": 0 }], "gallery": [], "video": "" }, { "id": "n2", "en": "Mehr Chiffon Abaya", "bn": "\u09AE\u09C7\u09B9\u09C7\u09B0 \u09B6\u09BF\u09AB\u09A8 \u0986\u09AC\u09BE\u09AF\u09BC\u09BE", "cat": "abaya", "price": 4200, "sizes": ["52", "54", "56"], "colors": ["#1C1B19", "#3B3F45"], "tint": "#EFE9DF", "isNew": 1, "den": "Flowing black chiffon abaya with a gold front trim and wide bell sleeves.", "dbn": "\u09B8\u09BE\u09AE\u09A8\u09C7 \u09B8\u09CB\u09A8\u09BE\u09B2\u09BF \u099F\u09CD\u09B0\u09BF\u09AE \u0986\u09B0 \u099A\u0993\u09A1\u09BC\u09BE \u09B9\u09BE\u09A4\u09BE\u09B0 \u09B9\u09BE\u09B2\u0995\u09BE \u0995\u09BE\u09B2\u09CB \u09B6\u09BF\u09AB\u09A8 \u0986\u09AC\u09BE\u09AF\u09BC\u09BE\u0964", "sku": "ST-AB-102", "status": "active", "img": "n2", "cost": 2310, "variants": [{ "sku": "ST-AB-102-52-1", "size": "52", "color": "#1C1B19", "stock": 8 }, { "sku": "ST-AB-102-52-2", "size": "52", "color": "#3B3F45", "stock": 0 }, { "sku": "ST-AB-102-54-1", "size": "54", "color": "#1C1B19", "stock": 2 }, { "sku": "ST-AB-102-54-2", "size": "54", "color": "#3B3F45", "stock": 2 }, { "sku": "ST-AB-102-56-1", "size": "56", "color": "#1C1B19", "stock": 4 }, { "sku": "ST-AB-102-56-2", "size": "56", "color": "#3B3F45", "stock": 11 }], "gallery": [], "video": "" }, { "id": "n3", "en": "Zarin Block-Print Kurti", "bn": "\u099C\u09BE\u09B0\u09BF\u09A8 \u09AC\u09CD\u09B2\u0995-\u09AA\u09CD\u09B0\u09BF\u09A8\u09CD\u099F \u0995\u09C1\u09B0\u09CD\u09A4\u09BF", "cat": "kurti", "price": 1450, "sizes": ["S", "M", "L", "XL"], "colors": ["#C98C8C", "#D19E2F"], "tint": "#F7E6E3", "isNew": 1, "den": "Hand-block style print on breathable cotton for everyday wear.", "dbn": "\u09AA\u09CD\u09B0\u09A4\u09BF\u09A6\u09BF\u09A8 \u09AA\u09B0\u09BE\u09B0 \u099C\u09A8\u09CD\u09AF \u0986\u09B0\u09BE\u09AE\u09A6\u09BE\u09AF\u09BC\u0995 \u0995\u099F\u09A8\u09C7 \u09AC\u09CD\u09B2\u0995-\u09AA\u09CD\u09B0\u09BF\u09A8\u09CD\u099F \u09A1\u09BF\u099C\u09BE\u0987\u09A8\u0964", "sku": "ST-KU-103", "status": "active", "img": "n3", "cost": 800, "variants": [{ "sku": "ST-KU-103-S-1", "size": "S", "color": "#C98C8C", "stock": 2 }, { "sku": "ST-KU-103-S-2", "size": "S", "color": "#D19E2F", "stock": 10 }, { "sku": "ST-KU-103-M-1", "size": "M", "color": "#C98C8C", "stock": 3 }, { "sku": "ST-KU-103-M-2", "size": "M", "color": "#D19E2F", "stock": 0 }, { "sku": "ST-KU-103-L-1", "size": "L", "color": "#C98C8C", "stock": 0 }, { "sku": "ST-KU-103-L-2", "size": "L", "color": "#D19E2F", "stock": 2 }, { "sku": "ST-KU-103-XL-1", "size": "XL", "color": "#C98C8C", "stock": 8 }, { "sku": "ST-KU-103-XL-2", "size": "XL", "color": "#D19E2F", "stock": 6 }], "gallery": [], "video": "" }, { "id": "n4", "en": "Ayra Jamdani-Style Saree", "bn": "\u0986\u09AF\u09BC\u09B0\u09BE \u099C\u09BE\u09AE\u09A6\u09BE\u09A8\u09BF-\u09B8\u09CD\u099F\u09BE\u0987\u09B2 \u09B6\u09BE\u09A1\u09BC\u09BF", "cat": "women", "price": 5800, "sizes": ["Free size"], "colors": ["#F7F0DF", "#0F4A3F"], "tint": "#F3EEE2", "isNew": 1, "den": "Ivory saree with a woven gold border and a contrasting emerald blouse piece.", "dbn": "\u09B8\u09CB\u09A8\u09BE\u09B2\u09BF \u09AA\u09BE\u09A1\u09BC\u09C7\u09B0 \u0986\u0987\u09AD\u09B0\u09BF \u09B6\u09BE\u09A1\u09BC\u09BF, \u09B8\u09BE\u09A5\u09C7 \u098F\u09AE\u09BE\u09B0\u09C7\u09B2\u09CD\u09A1 \u09AC\u09CD\u09B2\u09BE\u0989\u099C \u09AA\u09BF\u09B8\u0964", "sku": "ST-WO-104", "status": "active", "img": "n4", "cost": 3190, "variants": [{ "sku": "ST-WO-104-Freesize-1", "size": "Free size", "color": "#F7F0DF", "stock": 10 }, { "sku": "ST-WO-104-Freesize-2", "size": "Free size", "color": "#0F4A3F", "stock": 5 }], "gallery": [], "video": "" }, { "id": "n5", "en": "Saba Lawn Three Piece", "bn": "\u09B8\u09BE\u09AC\u09BE \u09B2\u09A8 \u09A5\u09CD\u09B0\u09BF-\u09AA\u09BF\u09B8", "cat": "three", "price": 2650, "sale": 2250, "sizes": ["M", "L", "XL"], "colors": ["#8DB3C2", "#F6F1E6"], "tint": "#E4EEF2", "isNew": 1, "den": "Light sky-blue lawn set with a white dupatta, made for warm days.", "dbn": "\u0997\u09B0\u09AE\u09C7\u09B0 \u09A6\u09BF\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u09B9\u09BE\u09B2\u0995\u09BE \u0986\u0995\u09BE\u09B6\u09BF \u09B2\u09A8 \u09B8\u09C7\u099F, \u09B8\u09BE\u09A5\u09C7 \u09B8\u09BE\u09A6\u09BE \u0993\u09A1\u09BC\u09A8\u09BE\u0964", "sku": "ST-TH-105", "status": "active", "img": "n5", "cost": 1240, "variants": [{ "sku": "ST-TH-105-M-1", "size": "M", "color": "#8DB3C2", "stock": 8 }, { "sku": "ST-TH-105-M-2", "size": "M", "color": "#F6F1E6", "stock": 0 }, { "sku": "ST-TH-105-L-1", "size": "L", "color": "#8DB3C2", "stock": 2 }, { "sku": "ST-TH-105-L-2", "size": "L", "color": "#F6F1E6", "stock": 4 }, { "sku": "ST-TH-105-XL-1", "size": "XL", "color": "#8DB3C2", "stock": 3 }, { "sku": "ST-TH-105-XL-2", "size": "XL", "color": "#F6F1E6", "stock": 10 }], "gallery": [], "video": "" }, { "id": "n6", "en": "Rida Nida Burqa Set", "bn": "\u09B0\u09BF\u09A6\u09BE \u09A8\u09BF\u09A6\u09BE \u09AC\u09CB\u09B0\u0995\u09BE \u09B8\u09C7\u099F", "cat": "abaya", "price": 3600, "sizes": ["52", "54", "56", "58"], "colors": ["#8A7A68", "#1C1B19", "#5A2B3E"], "tint": "#EEE8DF", "isNew": 1, "den": "Two-piece nida burqa with a matching khimar in warm taupe.", "dbn": "\u09AE\u09CD\u09AF\u09BE\u099A\u09BF\u0982 \u0996\u09BF\u09AE\u09BE\u09B0\u09B8\u09B9 \u09A6\u09C1\u0987 \u09AA\u09BF\u09B8\u09C7\u09B0 \u09A8\u09BF\u09A6\u09BE \u09AC\u09CB\u09B0\u0995\u09BE \u09B8\u09C7\u099F\u0964", "sku": "ST-AB-106", "status": "active", "img": "n6", "cost": 1980, "variants": [{ "sku": "ST-AB-106-52-1", "size": "52", "color": "#8A7A68", "stock": 0 }, { "sku": "ST-AB-106-52-2", "size": "52", "color": "#1C1B19", "stock": 9 }, { "sku": "ST-AB-106-52-3", "size": "52", "color": "#5A2B3E", "stock": 12 }, { "sku": "ST-AB-106-54-1", "size": "54", "color": "#8A7A68", "stock": 0 }, { "sku": "ST-AB-106-54-2", "size": "54", "color": "#1C1B19", "stock": 2 }, { "sku": "ST-AB-106-54-3", "size": "54", "color": "#5A2B3E", "stock": 8 }, { "sku": "ST-AB-106-56-1", "size": "56", "color": "#8A7A68", "stock": 11 }, { "sku": "ST-AB-106-56-2", "size": "56", "color": "#1C1B19", "stock": 2 }, { "sku": "ST-AB-106-56-3", "size": "56", "color": "#5A2B3E", "stock": 2 }, { "sku": "ST-AB-106-58-1", "size": "58", "color": "#8A7A68", "stock": 0 }, { "sku": "ST-AB-106-58-2", "size": "58", "color": "#1C1B19", "stock": 5 }, { "sku": "ST-AB-106-58-3", "size": "58", "color": "#5A2B3E", "stock": 2 }], "gallery": [], "video": "" }, { "id": "n7", "en": "Inaya Festive Kurti", "bn": "\u0987\u09A8\u09BE\u09AF\u09BC\u09BE \u09AB\u09C7\u09B8\u09CD\u099F\u09BF\u09AD \u0995\u09C1\u09B0\u09CD\u09A4\u09BF", "cat": "kurti", "price": 1850, "sale": 1650, "sizes": ["S", "M", "L"], "colors": ["#D19E2F", "#C8526A"], "tint": "#FAF0D9", "isNew": 1, "den": "Mustard festive kurti with a contrast placket and printed stripes.", "dbn": "\u0995\u09A8\u099F\u09CD\u09B0\u09BE\u09B8\u09CD\u099F \u09AA\u09CD\u09B2\u09CD\u09AF\u09BE\u0995\u09C7\u099F \u0986\u09B0 \u09AA\u09CD\u09B0\u09BF\u09A8\u09CD\u099F\u09C7\u09A1 \u09B8\u09CD\u099F\u09CD\u09B0\u09BE\u0987\u09AA\u09C7\u09B0 \u09B8\u09B0\u09BF\u09B7\u09BE \u09B0\u0999\u09C7\u09B0 \u0989\u09CE\u09B8\u09AC\u09C7\u09B0 \u0995\u09C1\u09B0\u09CD\u09A4\u09BF\u0964", "sku": "ST-KU-107", "status": "active", "img": "n7", "cost": 910, "variants": [{ "sku": "ST-KU-107-S-1", "size": "S", "color": "#D19E2F", "stock": 0 }, { "sku": "ST-KU-107-S-2", "size": "S", "color": "#C8526A", "stock": 0 }, { "sku": "ST-KU-107-M-1", "size": "M", "color": "#D19E2F", "stock": 10 }, { "sku": "ST-KU-107-M-2", "size": "M", "color": "#C8526A", "stock": 7 }, { "sku": "ST-KU-107-L-1", "size": "L", "color": "#D19E2F", "stock": 2 }, { "sku": "ST-KU-107-L-2", "size": "L", "color": "#C8526A", "stock": 3 }], "gallery": [], "video": "" }, { "id": "n8", "en": "Little Maryam Frock", "bn": "\u09B2\u09BF\u099F\u09B2 \u09AE\u09BE\u09B0\u09BF\u09AF\u09BC\u09BE\u09AE \u09AB\u09CD\u09B0\u0995", "cat": "kids", "price": 1250, "sizes": ["2-3Y", "4-5Y", "6-7Y"], "colors": ["#F1B8A0", "#EBA3B6"], "tint": "#FCEBE4", "isNew": 1, "den": "Peach party frock with a tiered skirt and flower trim.", "dbn": "\u09AB\u09C1\u09B2\u09C7\u09B2 \u099F\u09CD\u09B0\u09BF\u09AE \u0986\u09B0 \u0998\u09C7\u09B0 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u09AA\u09BF\u099A \u09B0\u0999\u09C7\u09B0 \u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u09AB\u09CD\u09B0\u0995\u0964", "sku": "ST-KI-108", "status": "active", "img": "n8", "cost": 690, "variants": [{ "sku": "ST-KI-108-23Y-1", "size": "2-3Y", "color": "#F1B8A0", "stock": 2 }, { "sku": "ST-KI-108-23Y-2", "size": "2-3Y", "color": "#EBA3B6", "stock": 4 }, { "sku": "ST-KI-108-45Y-1", "size": "4-5Y", "color": "#F1B8A0", "stock": 11 }, { "sku": "ST-KI-108-45Y-2", "size": "4-5Y", "color": "#EBA3B6", "stock": 5 }, { "sku": "ST-KI-108-67Y-1", "size": "6-7Y", "color": "#F1B8A0", "stock": 2 }, { "sku": "ST-KI-108-67Y-2", "size": "6-7Y", "color": "#EBA3B6", "stock": 0 }], "gallery": [], "video": "" }, { "id": "b1", "en": "Classic Black Abaya", "bn": "\u0995\u09CD\u09B2\u09BE\u09B8\u09BF\u0995 \u0995\u09BE\u09B2\u09CB \u0986\u09AC\u09BE\u09AF\u09BC\u09BE", "cat": "abaya", "price": 3200, "sale": 2850, "sizes": ["52", "54", "56", "58"], "colors": ["#1B1A18", "#2F4A46"], "tint": "#EFE6D6", "den": "A clean everyday black abaya with a matching khimar.", "dbn": "\u09AE\u09CD\u09AF\u09BE\u099A\u09BF\u0982 \u0996\u09BF\u09AE\u09BE\u09B0\u09B8\u09B9 \u09AA\u09CD\u09B0\u09A4\u09BF\u09A6\u09BF\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u0995\u09CD\u09B2\u09BE\u09B8\u09BF\u0995 \u0995\u09BE\u09B2\u09CB \u0986\u09AC\u09BE\u09AF\u09BC\u09BE\u0964", "sku": "ST-AB-109", "status": "active", "img": "b1", "cost": 1570, "variants": [{ "sku": "ST-AB-109-52-1", "size": "52", "color": "#1B1A18", "stock": 2 }, { "sku": "ST-AB-109-52-2", "size": "52", "color": "#2F4A46", "stock": 0 }, { "sku": "ST-AB-109-54-1", "size": "54", "color": "#1B1A18", "stock": 0 }, { "sku": "ST-AB-109-54-2", "size": "54", "color": "#2F4A46", "stock": 5 }, { "sku": "ST-AB-109-56-1", "size": "56", "color": "#1B1A18", "stock": 4 }, { "sku": "ST-AB-109-56-2", "size": "56", "color": "#2F4A46", "stock": 3 }, { "sku": "ST-AB-109-58-1", "size": "58", "color": "#1B1A18", "stock": 12 }, { "sku": "ST-AB-109-58-2", "size": "58", "color": "#2F4A46", "stock": 4 }], "gallery": [], "video": "" }, { "id": "b2", "en": "Luxury Embroidered Burqa", "bn": "\u09B2\u09BE\u0995\u09CD\u09B8\u09BE\u09B0\u09BF \u098F\u09AE\u09AC\u09CD\u09B0\u09AF\u09BC\u09A1\u09BE\u09B0\u09BF \u09AC\u09CB\u09B0\u0995\u09BE", "cat": "abaya", "price": 3800, "sale": 3200, "sizes": ["52", "54", "56"], "colors": ["#141312", "#0F3B33"], "tint": "#F1E7D2", "top": 1, "den": "Long khimar burqa with gold motif embroidery down the front and along the hem.", "dbn": "\u09B8\u09BE\u09AE\u09A8\u09C7 \u0993 \u09A8\u09BF\u099A\u09C7\u09B0 \u09AA\u09BE\u09A1\u09BC\u09C7 \u09B8\u09CB\u09A8\u09BE\u09B2\u09BF \u09AE\u09CB\u099F\u09BF\u09AB \u098F\u09AE\u09AC\u09CD\u09B0\u09AF\u09BC\u09A1\u09BE\u09B0\u09BF \u0995\u09B0\u09BE \u09B2\u09AE\u09CD\u09AC\u09BE \u0996\u09BF\u09AE\u09BE\u09B0 \u09AC\u09CB\u09B0\u0995\u09BE\u0964", "sku": "ST-AB-110", "status": "active", "img": "b2", "cost": 1760, "variants": [{ "sku": "ST-AB-110-52-1", "size": "52", "color": "#141312", "stock": 12 }, { "sku": "ST-AB-110-52-2", "size": "52", "color": "#0F3B33", "stock": 6 }, { "sku": "ST-AB-110-54-1", "size": "54", "color": "#141312", "stock": 3 }, { "sku": "ST-AB-110-54-2", "size": "54", "color": "#0F3B33", "stock": 6 }, { "sku": "ST-AB-110-56-1", "size": "56", "color": "#141312", "stock": 2 }, { "sku": "ST-AB-110-56-2", "size": "56", "color": "#0F3B33", "stock": 7 }], "gallery": [], "video": "" }, { "id": "b3", "en": "Georgette Three Piece", "bn": "\u099C\u09B0\u09CD\u099C\u09C7\u099F \u09A5\u09CD\u09B0\u09BF-\u09AA\u09BF\u09B8", "cat": "three", "price": 2450, "sizes": ["M", "L", "XL"], "colors": ["#7A2540", "#0F4A3F"], "tint": "#F6E3E8", "den": "Deep maroon georgette set with a rose dupatta.", "dbn": "\u0997\u09CB\u09B2\u09BE\u09AA\u09BF \u0993\u09A1\u09BC\u09A8\u09BE\u09B8\u09B9 \u0997\u09BE\u09A2\u09BC \u09AE\u09C7\u09B0\u09C1\u09A8 \u099C\u09B0\u09CD\u099C\u09C7\u099F \u09B8\u09C7\u099F\u0964", "sku": "ST-TH-111", "status": "active", "img": "b3", "cost": 1350, "variants": [{ "sku": "ST-TH-111-M-1", "size": "M", "color": "#7A2540", "stock": 5 }, { "sku": "ST-TH-111-M-2", "size": "M", "color": "#0F4A3F", "stock": 0 }, { "sku": "ST-TH-111-L-1", "size": "L", "color": "#7A2540", "stock": 6 }, { "sku": "ST-TH-111-L-2", "size": "L", "color": "#0F4A3F", "stock": 4 }, { "sku": "ST-TH-111-XL-1", "size": "XL", "color": "#7A2540", "stock": 3 }, { "sku": "ST-TH-111-XL-2", "size": "XL", "color": "#0F4A3F", "stock": 2 }], "gallery": [], "video": "" }, { "id": "b4", "en": "Hijab & Khimar Set", "bn": "\u09B9\u09BF\u099C\u09BE\u09AC \u0993 \u0996\u09BF\u09AE\u09BE\u09B0 \u09B8\u09C7\u099F", "cat": "hijab", "price": 1250, "sizes": ["Free size"], "colors": ["#A34E72", "#4F8077", "#1B1A18"], "tint": "#F5E3EA", "den": "Soft plum khimar with a matching inner abaya.", "dbn": "\u09AE\u09CD\u09AF\u09BE\u099A\u09BF\u0982 \u0987\u09A8\u09BE\u09B0 \u0986\u09AC\u09BE\u09AF\u09BC\u09BE\u09B8\u09B9 \u09A8\u09B0\u09AE \u09AA\u09CD\u09B2\u09BE\u09AE \u09B0\u0999\u09C7\u09B0 \u0996\u09BF\u09AE\u09BE\u09B0\u0964", "sku": "ST-HI-112", "status": "active", "img": "b4", "cost": 690, "variants": [{ "sku": "ST-HI-112-Freesize-1", "size": "Free size", "color": "#A34E72", "stock": 10 }, { "sku": "ST-HI-112-Freesize-2", "size": "Free size", "color": "#4F8077", "stock": 10 }, { "sku": "ST-HI-112-Freesize-3", "size": "Free size", "color": "#1B1A18", "stock": 10 }], "gallery": [], "video": "" }, { "id": "b5", "en": "Floral Kurti", "bn": "\u09AB\u09CD\u09B2\u09CB\u09B0\u09BE\u09B2 \u0995\u09C1\u09B0\u09CD\u09A4\u09BF", "cat": "kurti", "price": 2100, "sale": 1850, "sizes": ["S", "M", "L", "XL"], "colors": ["#C8526A", "#0F4A3F"], "tint": "#FBE5E3", "den": "Rose-red kurti with a cream floral print.", "dbn": "\u0995\u09CD\u09B0\u09BF\u09AE \u09AB\u09C1\u09B2\u09C7\u09B2 \u09AA\u09CD\u09B0\u09BF\u09A8\u09CD\u099F\u09C7\u09B0 \u0997\u09CB\u09B2\u09BE\u09AA\u09BF-\u09B2\u09BE\u09B2 \u0995\u09C1\u09B0\u09CD\u09A4\u09BF\u0964", "sku": "ST-KU-113", "status": "active", "img": "b5", "cost": 1020, "variants": [{ "sku": "ST-KU-113-S-1", "size": "S", "color": "#C8526A", "stock": 6 }, { "sku": "ST-KU-113-S-2", "size": "S", "color": "#0F4A3F", "stock": 2 }, { "sku": "ST-KU-113-M-1", "size": "M", "color": "#C8526A", "stock": 2 }, { "sku": "ST-KU-113-M-2", "size": "M", "color": "#0F4A3F", "stock": 10 }, { "sku": "ST-KU-113-L-1", "size": "L", "color": "#C8526A", "stock": 11 }, { "sku": "ST-KU-113-L-2", "size": "L", "color": "#0F4A3F", "stock": 2 }, { "sku": "ST-KU-113-XL-1", "size": "XL", "color": "#C8526A", "stock": 5 }, { "sku": "ST-KU-113-XL-2", "size": "XL", "color": "#0F4A3F", "stock": 3 }], "gallery": [], "video": "" }, { "id": "b6", "en": "Men's Classic Panjabi", "bn": "\u0995\u09CD\u09B2\u09BE\u09B8\u09BF\u0995 \u09AA\u09BE\u099E\u09CD\u099C\u09BE\u09AC\u09BF", "cat": "men", "price": 1450, "sizes": ["38", "40", "42", "44"], "colors": ["#1F4B3F", "#F1ECE2"], "tint": "#E3EDE7", "den": "Bottle-green panjabi with a band collar and gold-tone buttons.", "dbn": "\u09AC\u09CD\u09AF\u09BE\u09A8\u09CD\u09A1 \u0995\u09B2\u09BE\u09B0 \u0986\u09B0 \u09B8\u09CB\u09A8\u09BE\u09B2\u09BF \u09AC\u09CB\u09A4\u09BE\u09AE\u09C7\u09B0 \u09AC\u09CB\u09A4\u09B2-\u09B8\u09AC\u09C1\u099C \u09AA\u09BE\u099E\u09CD\u099C\u09BE\u09AC\u09BF\u0964", "sku": "ST-ME-114", "status": "active", "img": "b6", "cost": 800, "variants": [{ "sku": "ST-ME-114-38-1", "size": "38", "color": "#1F4B3F", "stock": 2 }, { "sku": "ST-ME-114-38-2", "size": "38", "color": "#F1ECE2", "stock": 5 }, { "sku": "ST-ME-114-40-1", "size": "40", "color": "#1F4B3F", "stock": 11 }, { "sku": "ST-ME-114-40-2", "size": "40", "color": "#F1ECE2", "stock": 5 }, { "sku": "ST-ME-114-42-1", "size": "42", "color": "#1F4B3F", "stock": 6 }, { "sku": "ST-ME-114-42-2", "size": "42", "color": "#F1ECE2", "stock": 3 }, { "sku": "ST-ME-114-44-1", "size": "44", "color": "#1F4B3F", "stock": 9 }, { "sku": "ST-ME-114-44-2", "size": "44", "color": "#F1ECE2", "stock": 6 }], "gallery": [], "video": "" }, { "id": "b7", "en": "Kids Party Frock", "bn": "\u0995\u09BF\u09A1\u09B8 \u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u09AB\u09CD\u09B0\u0995", "cat": "kids", "price": 950, "sizes": ["2-3Y", "4-5Y", "6-7Y"], "colors": ["#EBA3B6", "#F1B8A0"], "tint": "#FCE6EC", "den": "Pink frock with a tiered skirt for little ones.", "dbn": "\u099B\u09CB\u099F\u09CD\u099F \u09AE\u09A8\u09BF\u09A6\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u0998\u09C7\u09B0 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u0997\u09CB\u09B2\u09BE\u09AA\u09BF \u09AB\u09CD\u09B0\u0995\u0964", "sku": "ST-KI-115", "status": "active", "img": "b7", "cost": 520, "variants": [{ "sku": "ST-KI-115-23Y-1", "size": "2-3Y", "color": "#EBA3B6", "stock": 8 }, { "sku": "ST-KI-115-23Y-2", "size": "2-3Y", "color": "#F1B8A0", "stock": 11 }, { "sku": "ST-KI-115-45Y-1", "size": "4-5Y", "color": "#EBA3B6", "stock": 0 }, { "sku": "ST-KI-115-45Y-2", "size": "4-5Y", "color": "#F1B8A0", "stock": 10 }, { "sku": "ST-KI-115-67Y-1", "size": "6-7Y", "color": "#EBA3B6", "stock": 10 }, { "sku": "ST-KI-115-67Y-2", "size": "6-7Y", "color": "#F1B8A0", "stock": 12 }], "gallery": [], "video": "" }, { "id": "x-hijab-teal", "en": "Teal Khimar Set", "bn": "\u099F\u09BF\u09B2 \u0996\u09BF\u09AE\u09BE\u09B0 \u09B8\u09C7\u099F", "cat": "hijab", "price": 1350, "sizes": ["Free size"], "colors": ["#4F8077", "#A34E72"], "tint": "#E2EEEB", "den": "Two-piece khimar set in a calm teal.", "dbn": "\u09B6\u09BE\u09A8\u09CD\u09A4 \u099F\u09BF\u09B2 \u09B0\u0999\u09C7\u09B0 \u09A6\u09C1\u0987 \u09AA\u09BF\u09B8\u09C7\u09B0 \u0996\u09BF\u09AE\u09BE\u09B0 \u09B8\u09C7\u099F\u0964", "sku": "ST-HI-116", "status": "active", "img": "x-hijab-teal", "cost": 740, "variants": [{ "sku": "ST-HI-116-Freesize-1", "size": "Free size", "color": "#4F8077", "stock": 12 }, { "sku": "ST-HI-116-Freesize-2", "size": "Free size", "color": "#A34E72", "stock": 10 }], "gallery": [], "video": "" }];
+var DEMO_PRODUCTS = [{ "id": "n1", "en": "Princess Bow Party Dress", "bn": "\u09AA\u09CD\u09B0\u09BF\u09A8\u09CD\u09B8\u09C7\u09B8 \u09AC\u09CB \u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u09A1\u09CD\u09B0\u09C7\u09B8", "cat": "party", "price": 1590, "sale": 1090, "sizes": ["2-3Y", "4-5Y", "6-7Y"], "colors": ["#FFFDF6", "#E9C9C4"], "tint": "#F3F1EE", "isNew": 1, "top": 1, "den": "Cream party dress with a big satin bow, lace detail and a layered tulle skirt.", "dbn": "\u09AC\u09A1\u09BC \u09B8\u09BE\u099F\u09BF\u09A8 \u09AC\u09CB, \u09B2\u09C7\u09B8\u09C7\u09B0 \u0995\u09BE\u099C \u0986\u09B0 \u0995\u09AF\u09BC\u09C7\u0995 \u09B8\u09CD\u09A4\u09B0\u09C7\u09B0 \u09A8\u09C7\u099F\u09C7\u09B0 \u0998\u09C7\u09B0 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u09A1\u09CD\u09B0\u09C7\u09B8\u0964", "sku": "KD-101", "status": "active", "img": "k-bow", "cost": 0, "variants": [{ "sku": "KD-101-23Y-1", "size": "2-3Y", "color": "#FFFDF6", "stock": 8 }, { "sku": "KD-101-23Y-2", "size": "2-3Y", "color": "#E9C9C4", "stock": 8 }, { "sku": "KD-101-45Y-1", "size": "4-5Y", "color": "#FFFDF6", "stock": 8 }, { "sku": "KD-101-45Y-2", "size": "4-5Y", "color": "#E9C9C4", "stock": 8 }, { "sku": "KD-101-67Y-1", "size": "6-7Y", "color": "#FFFDF6", "stock": 8 }, { "sku": "KD-101-67Y-2", "size": "6-7Y", "color": "#E9C9C4", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n2", "en": "Floral Lace Collar 2-Piece Set", "bn": "\u09AB\u09CD\u09B2\u09CB\u09B0\u09BE\u09B2 \u09B2\u09C7\u09B8 \u0995\u09B2\u09BE\u09B0 \u09E8-\u09AA\u09BF\u09B8 \u09B8\u09C7\u099F", "cat": "girls-winter", "price": 1190, "sale": 990, "sizes": ["2-3Y", "4-5Y"], "colors": ["#FFFFFF"], "tint": "#F3F1EE", "isNew": 1, "top": 1, "den": "Long-sleeve floral top with a lace collar and matching trousers.", "dbn": "\u09B2\u09C7\u09B8 \u0995\u09B2\u09BE\u09B0\u09C7\u09B0 \u09AB\u09C1\u09B2 \u09B9\u09BE\u09A4\u09BE \u099F\u09AA, \u09B8\u09BE\u09A5\u09C7 \u09AE\u09CD\u09AF\u09BE\u099A\u09BF\u0982 \u09AA\u09BE\u09AF\u09BC\u099C\u09BE\u09AE\u09BE\u0964", "sku": "KD-102", "status": "active", "img": "k-floral", "cost": 0, "variants": [{ "sku": "KD-102-23Y-1", "size": "2-3Y", "color": "#FFFFFF", "stock": 8 }, { "sku": "KD-102-45Y-1", "size": "4-5Y", "color": "#FFFFFF", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n3", "en": "Bunny Winter Set", "bn": "\u09AC\u09BE\u09A8\u09BF \u0989\u0987\u09A8\u09CD\u099F\u09BE\u09B0 \u09B8\u09C7\u099F", "cat": "girls-winter", "price": 1450, "sale": 1250, "sizes": ["1-2Y", "2-3Y", "4-5Y"], "colors": ["#F6D5DC"], "tint": "#F3F1EE", "isNew": 1, "top": 1, "den": "Soft pink sweatshirt and joggers with bunny patches.", "dbn": "\u0996\u09B0\u0997\u09CB\u09B6\u09C7\u09B0 \u0995\u09BE\u099C \u0995\u09B0\u09BE \u0997\u09CB\u09B2\u09BE\u09AA\u09BF \u09B8\u09CB\u09AF\u09BC\u09C7\u099F\u09B6\u09BE\u09B0\u09CD\u099F \u0986\u09B0 \u099C\u0997\u09BE\u09B0\u0964", "sku": "KD-103", "status": "active", "img": "k-bunny", "cost": 0, "variants": [{ "sku": "KD-103-12Y-1", "size": "1-2Y", "color": "#F6D5DC", "stock": 8 }, { "sku": "KD-103-23Y-1", "size": "2-3Y", "color": "#F6D5DC", "stock": 8 }, { "sku": "KD-103-45Y-1", "size": "4-5Y", "color": "#F6D5DC", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n4", "en": "Little Explorer Jacket", "bn": "\u09B2\u09BF\u099F\u09B2 \u098F\u0995\u09CD\u09B8\u09AA\u09CD\u09B2\u09CB\u09B0\u09BE\u09B0 \u099C\u09CD\u09AF\u09BE\u0995\u09C7\u099F", "cat": "boys-winter", "price": 1350, "sale": 1150, "sizes": ["2-3Y", "4-5Y", "6-7Y", "8-10Y"], "colors": ["#CBBBA3"], "tint": "#F3F1EE", "isNew": 1, "top": 1, "den": "Light zip jacket with checked lining.", "dbn": "\u09AD\u09C7\u09A4\u09B0\u09C7 \u099A\u09C7\u0995 \u09B2\u09BE\u0987\u09A8\u09BF\u0982 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u09B9\u09BE\u09B2\u0995\u09BE \u099C\u09BF\u09AA \u099C\u09CD\u09AF\u09BE\u0995\u09C7\u099F\u0964", "sku": "KD-104", "status": "active", "img": "k-jacket", "cost": 0, "variants": [{ "sku": "KD-104-23Y-1", "size": "2-3Y", "color": "#CBBBA3", "stock": 8 }, { "sku": "KD-104-45Y-1", "size": "4-5Y", "color": "#CBBBA3", "stock": 8 }, { "sku": "KD-104-67Y-1", "size": "6-7Y", "color": "#CBBBA3", "stock": 8 }, { "sku": "KD-104-810Y-1", "size": "8-10Y", "color": "#CBBBA3", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n5", "en": "Blue Cloud Tutu Dress", "bn": "\u09AC\u09CD\u09B2\u09C1 \u0995\u09CD\u09B2\u09BE\u0989\u09A1 \u099F\u09C1\u099F\u09C1 \u09A1\u09CD\u09B0\u09C7\u09B8", "cat": "party", "price": 1490, "sale": 1290, "sizes": ["1-2Y", "2-3Y", "4-5Y"], "colors": ["#A9D3E8"], "tint": "#F3F1EE", "isNew": 1, "top": 0, "den": "Sky-blue tulle dress with tiny bows.", "dbn": "\u099B\u09CB\u099F \u099B\u09CB\u099F \u09AC\u09CB \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u0986\u0995\u09BE\u09B6\u09BF \u09A8\u09C7\u099F\u09C7\u09B0 \u09A1\u09CD\u09B0\u09C7\u09B8\u0964", "sku": "KD-105", "status": "active", "img": "k-blue", "cost": 0, "variants": [{ "sku": "KD-105-12Y-1", "size": "1-2Y", "color": "#A9D3E8", "stock": 8 }, { "sku": "KD-105-23Y-1", "size": "2-3Y", "color": "#A9D3E8", "stock": 8 }, { "sku": "KD-105-45Y-1", "size": "4-5Y", "color": "#A9D3E8", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n6", "en": "Red Bow Summer Set", "bn": "\u09B0\u09C7\u09A1 \u09AC\u09CB \u09B8\u09BE\u09AE\u09BE\u09B0 \u09B8\u09C7\u099F", "cat": "summer", "price": 990, "sizes": ["2-3Y", "4-5Y", "6-7Y"], "colors": ["#A31226"], "tint": "#F3F1EE", "isNew": 1, "top": 0, "den": "Red tie-front tee with an airy cream skirt.", "dbn": "\u09B8\u09BE\u09AE\u09A8\u09C7 \u09AC\u09CB \u09AC\u09BE\u0981\u09A7\u09BE \u09B2\u09BE\u09B2 \u099F\u09BF-\u09B6\u09BE\u09B0\u09CD\u099F \u0986\u09B0 \u09B9\u09BE\u09B2\u0995\u09BE \u0995\u09CD\u09B0\u09BF\u09AE \u09B8\u09CD\u0995\u09BE\u09B0\u09CD\u099F\u0964", "sku": "KD-106", "status": "active", "img": "k-summer", "cost": 0, "variants": [{ "sku": "KD-106-23Y-1", "size": "2-3Y", "color": "#A31226", "stock": 8 }, { "sku": "KD-106-45Y-1", "size": "4-5Y", "color": "#A31226", "stock": 8 }, { "sku": "KD-106-67Y-1", "size": "6-7Y", "color": "#A31226", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n7", "en": "Pink Pearl Shoes", "bn": "\u09AA\u09BF\u0982\u0995 \u09AA\u09BE\u09B0\u09CD\u09B2 \u099C\u09C1\u09A4\u09CB", "cat": "shoes", "price": 950, "sale": 790, "sizes": ["1-2Y", "2-3Y", "4-5Y"], "colors": ["#F5D9D2"], "tint": "#F3F1EE", "isNew": 1, "top": 1, "den": "Soft pink party shoes with pearls.", "dbn": "\u09AE\u09C1\u0995\u09CD\u09A4\u09BE \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u09A8\u09B0\u09AE \u0997\u09CB\u09B2\u09BE\u09AA\u09BF \u09AA\u09BE\u09B0\u09CD\u099F\u09BF \u099C\u09C1\u09A4\u09CB\u0964", "sku": "KD-107", "status": "active", "img": "k-pink", "cost": 0, "variants": [{ "sku": "KD-107-12Y-1", "size": "1-2Y", "color": "#F5D9D2", "stock": 8 }, { "sku": "KD-107-23Y-1", "size": "2-3Y", "color": "#F5D9D2", "stock": 8 }, { "sku": "KD-107-45Y-1", "size": "4-5Y", "color": "#F5D9D2", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n8", "en": "Building Block Car", "bn": "\u09AC\u09CD\u09B2\u0995 \u09A6\u09BF\u09AF\u09BC\u09C7 \u09AC\u09BE\u09A8\u09BE\u09A8\u09CB \u0997\u09BE\u09A1\u09BC\u09BF", "cat": "toys", "price": 650, "sale": 550, "sizes": ["2-3Y", "4-5Y"], "colors": ["#F2A9AE"], "tint": "#F3F1EE", "isNew": 0, "top": 0, "den": "Big colourful blocks that build into a rolling car.", "dbn": "\u09AC\u09A1\u09BC \u09AC\u09A1\u09BC \u09B0\u0999\u09BF\u09A8 \u09AC\u09CD\u09B2\u0995, \u099C\u09CB\u09A1\u09BC\u09BE \u09A6\u09BF\u09B2\u09C7 \u099A\u09BE\u0995\u09BE\u0993\u09AF\u09BC\u09BE\u09B2\u09BE \u0997\u09BE\u09A1\u09BC\u09BF\u0964", "sku": "KD-108", "status": "active", "img": "k-car", "cost": 0, "variants": [{ "sku": "KD-108-23Y-1", "size": "2-3Y", "color": "#F2A9AE", "stock": 8 }, { "sku": "KD-108-45Y-1", "size": "4-5Y", "color": "#F2A9AE", "stock": 8 }], "gallery": [], "video": "" }, { "id": "n9", "en": "Newborn Gift Basket", "bn": "\u09A8\u09AC\u099C\u09BE\u09A4\u0995\u09C7\u09B0 \u0997\u09BF\u09AB\u099F \u09AC\u09BE\u09B8\u09CD\u0995\u09C7\u099F", "cat": "baby", "price": 1890, "sale": 1690, "sizes": ["0-12M"], "colors": ["#CFE0C8"], "tint": "#F3F1EE", "isNew": 0, "top": 0, "den": "A gift basket for a new baby.", "dbn": "\u09A8\u09A4\u09C1\u09A8 \u0985\u09A4\u09BF\u09A5\u09BF\u09B0 \u099C\u09A8\u09CD\u09AF \u0989\u09AA\u09B9\u09BE\u09B0\u09C7\u09B0 \u09AC\u09BE\u09B8\u09CD\u0995\u09C7\u099F\u0964", "sku": "KD-109", "status": "active", "img": "k-care", "cost": 0, "variants": [{ "sku": "KD-109-012M-1", "size": "0-12M", "color": "#CFE0C8", "stock": 8 }], "gallery": [], "video": "" }];
 
 // server/store.ts
 async function getKV(key, fallback) {
@@ -7219,7 +7874,32 @@ async function setKV(key, value) {
   await sql()`insert into kv (key, value, updated_at) values (${key}, ${asJson(value)}, now())
               on conflict (key) do update set value = excluded.value, updated_at = now()`;
 }
-var getCfg = () => getKV("cfg", structuredClone(DEFAULT_CFG));
+var OLD_SHOP = /burqa|burka|abaya|hijab|khimar|modest|বোরকা|বোরখা|আবায়া|আবায়া|হিজাব|খিমার|শালীন|মডেস্ট/i;
+function upgradeCfg(cfg) {
+  if (!cfg.home || typeof cfg.home !== "object") {
+    cfg.home = structuredClone(home_def_default.home);
+    cfg.skin = "kids";
+    const slides = Array.isArray(cfg.slides) ? cfg.slides : [];
+    if (!slides.some((s) => s && s.kind === "offer")) cfg.slides = [structuredClone(home_def_default.offer), ...slides];
+    for (const k of ["about", "size"]) {
+      const pg = cfg.pages && cfg.pages[k];
+      if (pg && pg.body && OLD_SHOP.test(`${pg.body.bn} ${pg.body.en}`)) pg.body = { ...home_def_default.pages[k] };
+    }
+    if (Array.isArray(cfg.ticker)) cfg.ticker = cfg.ticker.filter((x) => !OLD_SHOP.test(`${x?.bn} ${x?.en}`));
+    if (!cfg.ticker?.length) cfg.ticker = structuredClone(home_def_default.cfg.ticker);
+  }
+  const have = new Set((cfg.home.sections || []).map((s) => s.type));
+  const missing = home_def_default.home.sections.filter((s) => !have.has(s.type) && !(cfg.home.gone || []).includes(s.type));
+  if (missing.length) cfg.home.sections = [...cfg.home.sections || [], ...structuredClone(missing)];
+  for (const k of ["theme", "ages", "search"]) if (!cfg.home[k]) cfg.home[k] = structuredClone(home_def_default.home[k]);
+  return cfg;
+}
+var getCfg = async () => upgradeCfg(await getKV("cfg", structuredClone(DEFAULT_CFG)));
+async function keepCfgHistory(who) {
+  const [recent] = await sql()`select 1 from cfg_history where at > now() - interval '1 minute' and who = ${who} limit 1`;
+  if (!recent) await sql()`insert into cfg_history (who, value) values (${who}, ${sql().json(await getCfg())})`;
+  await sql()`delete from cfg_history where id not in (select id from cfg_history order by id desc limit 30)`;
+}
 var getCategories = () => getKV("categories", structuredClone(DEFAULT_CATEGORIES));
 async function getSettings() {
   const raw = await getKV("settings", structuredClone(DEFAULT_SETTINGS));
@@ -7301,6 +7981,7 @@ function ensureSeed() {
 async function publicBoot() {
   const [cfg, categories, products, s] = await Promise.all([getCfg(), getCategories(), loadProducts({ activeOnly: true }), getSettings()]);
   return {
+    at: Date.now(),
     cfg,
     categories,
     products: products.map(publicProduct),
@@ -7320,12 +8001,292 @@ async function publicBoot() {
     }) : {}
   };
 }
+async function notify(type, title, body = "", ref = "") {
+  await sql()`insert into notifs (type, title, body, ref) values (${type}, ${title.slice(0, 200)}, ${body.slice(0, 500)}, ${ref.slice(0, 60)})`;
+}
+
+// server/twofactor.ts
+var B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32(buf) {
+  let bits = 0, v = 0, out = "";
+  for (const b2 of buf) {
+    v = v << 8 | b2;
+    bits += 8;
+    while (bits >= 5) {
+      out += B32[v >>> bits - 5 & 31];
+      bits -= 5;
+    }
+  }
+  return bits ? out + B32[v << 5 - bits & 31] : out;
+}
+function unbase32(s) {
+  let bits = 0, v = 0;
+  const out = [];
+  for (const c of s) {
+    v = v << 5 | B32.indexOf(c);
+    bits += 5;
+    if (bits >= 8) {
+      out.push(v >>> bits - 8 & 255);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(out);
+}
+function totpAt(secret, step) {
+  const m = Buffer.alloc(8);
+  m.writeBigUInt64BE(BigInt(step));
+  const h = crypto3.createHmac("sha1", unbase32(secret)).update(m).digest(), o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 2147483647) % 1e6).padStart(6, "0");
+}
+function checkTotp(secret, code, lastStep = 0, now = Date.now()) {
+  if (!/^\d{6}$/.test(code)) return 0;
+  const cur = Math.floor(now / 3e4);
+  for (const s of [cur, cur - 1, cur + 1]) if (s > lastStep && safeEqual(totpAt(secret, s), code)) return s;
+  return 0;
+}
+var normCode = (c) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+async function secondStep(adminId, codeRaw) {
+  if (env("DISABLE_2FA") === "1") return;
+  const [a] = await sql()`select totp, totp_step::text, recovery, name from admins where id = ${adminId}`;
+  if (!a || !a.totp) return;
+  const code = String(codeRaw || "").trim();
+  if (!code) throw new HttpError(401, "Enter the 6-digit code from your authenticator app.", "need_code");
+  await rateLimit(`totp:${adminId}`, 8, 15 * 60);
+  if (/^\d{6}$/.test(code)) {
+    let step = 0;
+    try {
+      step = checkTotp(decrypt(a.totp), code, Number(a.totp_step));
+    } catch {
+    }
+    if (step && (await sql()`update admins set totp_step = ${step} where id = ${adminId} and totp_step < ${step}`).count === 1) return;
+  } else {
+    const h = sha2562("rc|" + normCode(code));
+    const r = await sql()`update admins set recovery = recovery - ${h}::text where id = ${adminId} and recovery ? ${h}::text`;
+    if (r.count === 1) {
+      await audit(a.name, "Recovery code used to sign in", "");
+      return;
+    }
+  }
+  await audit("System", "Wrong two-step code", a.name);
+  throw new HttpError(401, "That code is not correct. Use the newest code in the app.", "bad_code");
+}
+async function securityInfo(req) {
+  const a = await requireAdmin(req);
+  const cur = currentSession(req);
+  const [[me], ses] = await Promise.all([
+    sql()`select totp is not null as "on", jsonb_array_length(recovery) as left from admins where id = ${a.id}`,
+    sql()`select id_hash, created_at, seen_at, ua, ip from sessions where admin_id = ${a.id} and expires_at > now() order by seen_at desc limit 30`
+  ]);
+  return json({ twofa: me.on, codesLeft: me.left, sessions: ses.map((s) => ({ id: s.id_hash.slice(0, 16), at: s.created_at.getTime(), seen: s.seen_at.getTime(), ua: s.ua || "", ip: s.ip || "", me: s.id_hash === cur })) });
+}
+async function endSessions(req) {
+  const a = await requireAdmin(req);
+  const b2 = external_exports.object({ id: external_exports.string().regex(/^[0-9a-f]{16}$/).optional(), others: external_exports.boolean().optional() }).parse(await readJson(req, 512));
+  const cur = currentSession(req);
+  if (b2.others) await sql()`delete from sessions where admin_id = ${a.id} and id_hash <> ${cur}`;
+  else if (b2.id) await sql()`delete from sessions where admin_id = ${a.id} and left(id_hash, 16) = ${b2.id} and id_hash <> ${cur}`;
+  await audit(a.name, "Signed out other devices", b2.others ? "all" : "one");
+  return securityInfo(req);
+}
+async function twofaStart(req) {
+  const a = await requireAdmin(req, "dashboard", "view");
+  await rateLimit(`2fas:${a.id}`, 10, 15 * 60);
+  const [row] = await sql()`select totp is not null as "on" from admins where id = ${a.id}`;
+  if (row.on) throw new HttpError(400, "Two-step sign-in is already on.", "on");
+  const secret = base32(crypto3.randomBytes(20));
+  await sql()`update admins set totp_pending = ${encrypt(secret)} where id = ${a.id}`;
+  const shop = String((await getCfg()).brand?.name || "Shop");
+  return json({ secret, uri: `otpauth://totp/${encodeURIComponent(shop + ":" + a.email)}?secret=${secret}&issuer=${encodeURIComponent(shop)}` });
+}
+async function twofaConfirm(req) {
+  const a = await requireAdmin(req);
+  await rateLimit(`2fac:${a.id}`, 15, 15 * 60);
+  const b2 = external_exports.object({ code: external_exports.string().max(10) }).parse(await readJson(req, 512));
+  const [row] = await sql()`select totp_pending from admins where id = ${a.id}`;
+  if (!row.totp_pending) throw new HttpError(400, "Start again.", "invalid");
+  const step = checkTotp(decrypt(row.totp_pending), b2.code.trim());
+  if (!step) throw new HttpError(400, "That code is not correct. Wait for the next code and try again.", "bad_code");
+  const codes = Array.from({ length: 8 }, () => base32(crypto3.randomBytes(5)).slice(0, 8)).map((c) => c.slice(0, 4) + "-" + c.slice(4));
+  await sql()`update admins set totp = totp_pending, totp_pending = null, totp_step = ${step}, recovery = ${sql().json(codes.map((c) => sha2562("rc|" + normCode(c))))} where id = ${a.id}`;
+  await sql()`delete from sessions where admin_id = ${a.id} and id_hash <> ${currentSession(req)}`;
+  await audit(a.name, "Two-step sign-in turned on", "");
+  return json({ codes });
+}
+async function twofaOff(req) {
+  const a = await requireAdmin(req);
+  await rateLimit(`2fao:${a.id}`, 8, 15 * 60);
+  const b2 = external_exports.object({ password: external_exports.string().max(200) }).parse(await readJson(req, 512));
+  const [row] = await sql()`select pass_hash from admins where id = ${a.id}`;
+  if (!await verifyPassword(b2.password, row.pass_hash)) throw new HttpError(400, "Your password is not correct.", "bad_password");
+  await sql()`update admins set totp = null, totp_pending = null, recovery = '[]'::jsonb where id = ${a.id}`;
+  await audit(a.name, "Two-step sign-in turned off", "");
+  return json({ ok: true });
+}
+
+// server/auth.ts
+var SCRYPT = { N: 1 << 15, r: 8, p: 1, keylen: 64, maxmem: 96 * 1024 * 1024 };
+function hashPassword(pw) {
+  const salt = crypto4.randomBytes(16);
+  return new Promise((res, rej) => crypto4.scrypt(pw.normalize("NFKC"), salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: SCRYPT.maxmem }, (err, key) => {
+    if (err) return rej(err);
+    res(`scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString("base64")}$${key.toString("base64")}`);
+  }));
+}
+function verifyPassword(pw, stored) {
+  const parts = stored.split("$");
+  if (parts.length !== 6 || parts[0] !== "scrypt") return Promise.resolve(false);
+  const [, n, r, p, saltB64, hashB64] = parts;
+  const expected = Buffer.from(hashB64, "base64");
+  return new Promise((res) => crypto4.scrypt(pw.normalize("NFKC"), Buffer.from(saltB64, "base64"), expected.length, { N: +n, r: +r, p: +p, maxmem: SCRYPT.maxmem }, (err, key) => {
+    if (err) return res(false);
+    res(crypto4.timingSafeEqual(key, expected));
+  }));
+}
+var dummyHash = null;
+var getDummy = () => dummyHash ??= hashPassword("not-a-real-password-" + randomToken(8));
+var A = (edit, view = []) => ({ edit, view: [...edit, ...view] });
+var SA = "Super Admin";
+var AD = "Administrator";
+var OM = "Order Manager";
+var PM = "Product Manager";
+var IM = "Inventory Manager";
+var CM = "Content Manager";
+var RA = "Read-only Analyst";
+var PERMS = {
+  orders: A([SA, AD, OM], [RA]),
+  products: A([SA, AD, PM], [IM, RA]),
+  inventory: A([SA, AD, PM, IM], [OM, RA]),
+  site: A([SA, AD, CM]),
+  coupons: A([SA, AD, PM], [RA]),
+  settings: A([SA, AD]),
+  users: A([SA]),
+  log: A([SA, AD]),
+  insights: A([SA, AD, CM, PM], [RA]),
+  dashboard: A([SA, AD, OM, PM, IM, CM, RA])
+};
+var can = (role, area, mode = "view") => PERMS[area][mode].includes(role);
+var SESSION_DAYS = 7;
+function cookieName(req) {
+  return isSecure(req) ? "__Host-st_s" : "st_s";
+}
+function isSecure(req) {
+  return new URL(req.url).protocol === "https:" || env("FORCE_SECURE_COOKIES") === "1";
+}
+function sessionCookie(req, token, maxAgeSec) {
+  const parts = [`${cookieName(req)}=${token}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${maxAgeSec}`];
+  if (isSecure(req)) parts.push("Secure");
+  return parts.join("; ");
+}
+async function createSession(req, adminId) {
+  const token = randomToken(32);
+  const db = sql();
+  await db`delete from sessions where expires_at < now()`;
+  await db`insert into sessions (id_hash, admin_id, expires_at, ua, ip)
+           values (${sha2562(token)}, ${adminId}, now() + ${SESSION_DAYS + " days"}::interval, ${(req.headers.get("user-agent") || "").slice(0, 200)}, ${clientIp(req)})`;
+  await db`update admins set last_login = now() where id = ${adminId}`;
+  return sessionCookie(req, token, SESSION_DAYS * 86400);
+}
+async function destroySession(req) {
+  const token = parseCookies(req)[cookieName(req)];
+  if (token) await sql()`delete from sessions where id_hash = ${sha2562(token)}`;
+  return sessionCookie(req, "", 0);
+}
+function currentSession(req) {
+  const token = parseCookies(req)[cookieName(req)];
+  return token ? sha2562(token) : "";
+}
+function checkSameOrigin(req) {
+  if (req.method === "GET" || req.method === "HEAD") return;
+  if (req.headers.get("x-sitraya") !== "1") throw new HttpError(403, "Request blocked.", "csrf");
+  const origin = req.headers.get("origin");
+  if (origin && origin !== siteOrigin(req) && origin !== new URL(req.url).origin) throw new HttpError(403, "Request blocked (wrong origin).", "csrf");
+  const sfs = req.headers.get("sec-fetch-site");
+  if (sfs && sfs !== "same-origin" && sfs !== "none") throw new HttpError(403, "Request blocked (cross-site).", "csrf");
+}
+async function getAdmin(req) {
+  const token = parseCookies(req)[cookieName(req)];
+  if (!token || token.length > 100) return null;
+  const rows = await sql()`
+    select a.id, a.email, a.name, a.role, a.active, a.is_owner, a.must_change, s.expires_at, s.seen_at
+    from sessions s join admins a on a.id = s.admin_id
+    where s.id_hash = ${sha2562(token)} and s.expires_at > now()`;
+  const a = rows[0];
+  if (!a || !a.active) return null;
+  if (Date.now() - a.seen_at.getTime() > 5 * 6e4) await sql()`update sessions set seen_at = now() where id_hash = ${sha2562(token)}`;
+  if (a.expires_at.getTime() - Date.now() < (SESSION_DAYS - 1) * 864e5)
+    await sql()`update sessions set expires_at = now() + ${SESSION_DAYS + " days"}::interval where id_hash = ${sha2562(token)}`;
+  return a;
+}
+async function requireAdmin(req, area = "dashboard", mode = "view", opts = {}) {
+  checkSameOrigin(req);
+  const a = await getAdmin(req);
+  if (!a) throw new HttpError(401, "Please sign in again.", "auth");
+  if (a.must_change && !opts.allowMustChange && req.method !== "GET") throw new HttpError(403, "Please choose your own password first.", "must_change");
+  if (!can(a.role, area, mode)) throw new HttpError(403, `Your role (${a.role}) cannot ${mode === "edit" ? "change" : "see"} this.`, "forbidden");
+  return a;
+}
+async function login(req, emailRaw, password, code = "") {
+  const email = String(emailRaw || "").trim().toLowerCase().slice(0, 200);
+  const ip = clientIp(req);
+  await rateLimit(`login:ip:${ip}`, 20, 15 * 60);
+  await rateLimit(`login:em:${ip}:${email}`, 8, 15 * 60);
+  await rateLimit(`login:emall:${email}`, 60, 15 * 60);
+  if (!email || !password) throw new HttpError(400, "Enter your email and password.", "invalid");
+  const db = sql();
+  const [{ n }] = await db`select count(*)::int as n from admins`;
+  if (n === 0) {
+    const be = env("ADMIN_EMAIL").toLowerCase(), bp = env("ADMIN_PASSWORD");
+    if (!be || bp.length < 10) throw new HttpError(503, "No admin exists yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters) in Netlify, then redeploy.", "setup");
+    if (email === be && safeEqual(password, bp)) {
+      const id = randomId("u");
+      const made = await db`insert into admins (id, email, name, role, pass_hash, is_owner, must_change)
+               values (${id}, ${be}, ${env("ADMIN_NAME", "Owner")}, ${"Super Admin"}, ${await hashPassword(bp)}, true, true)
+               on conflict (email) do nothing`;
+      if (made.count === 1) await audit("System", "Owner account created", be);
+    }
+  }
+  const rows = await db`select id, email, name, role, active, is_owner, must_change, pass_hash from admins where email = ${email}`;
+  const u = rows[0];
+  const ok = await verifyPassword(password, u ? u.pass_hash : await getDummy());
+  if (!u || !ok || !u.active) {
+    await audit("System", "Failed sign-in", email + " \xB7 " + ip);
+    throw new HttpError(401, "That email and password do not match.", "auth");
+  }
+  await secondStep(u.id, code);
+  await db`delete from rate_limits where key = ${`login:em:${ip}:${email}`}`;
+  const ua = (req.headers.get("user-agent") || "").slice(0, 200);
+  const [seen] = await db`select bool_or(ua = ${ua} or ip = ${ip}) as known, count(*) > 0 as any from sessions where admin_id = ${u.id}`;
+  const cookie = await createSession(req, u.id);
+  await audit(u.name, "Signed in", ip);
+  const { pass_hash: _, ...admin } = u;
+  return { admin, cookie, newDevice: !!seen.any && !seen.known };
+}
+async function rateLimit(key, max, windowSec) {
+  const rows = await sql()`
+    insert into rate_limits (key, count, reset_at) values (${key}, 1, now() + ${windowSec + " seconds"}::interval)
+    on conflict (key) do update set
+      count = case when rate_limits.reset_at < now() then 1 else rate_limits.count + 1 end,
+      reset_at = case when rate_limits.reset_at < now() then now() + ${windowSec + " seconds"}::interval else rate_limits.reset_at end
+    returning count`;
+  if (rows[0].count > max) throw new HttpError(429, "Too many attempts. Please wait a few minutes and try again.", "rate_limited");
+  if (Math.random() < 0.02) await sql()`delete from rate_limits where reset_at < now() - interval '1 hour'`;
+}
+async function audit(who, action, detail = "") {
+  await sql()`insert into logs (who, action, detail) values (${who.slice(0, 80)}, ${action.slice(0, 120)}, ${detail.slice(0, 500)})`;
+}
 
 // server/orders.ts
+import crypto5 from "node:crypto";
 var REF_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-function newRef() {
-  const b2 = crypto4.randomBytes(6);
-  let r = "ST-";
+function refPrefix(brand) {
+  const w = String(brand || "").toUpperCase().split(/[^A-Z]+/).filter(Boolean);
+  if (w.length > 1) return w.map((x) => x[0]).join("").slice(0, 3);
+  const c = (w[0] || "").replace(/(?!^)[AEIOU]/g, "").slice(0, 2);
+  return c.length === 2 ? c : "OR";
+}
+function newRef(brand = "") {
+  const b2 = crypto5.randomBytes(6);
+  let r = refPrefix(brand) + "-";
   for (let i = 0; i < 6; i++) r += REF_CHARS[b2[i] % REF_CHARS.length];
   return r;
 }
@@ -7421,7 +8382,7 @@ async function createOrder(req, input) {
       stockOut: true
     };
     for (let i = 0; i < 6 && !ref; i++) {
-      const cand = newRef();
+      const cand = newRef(cfg.brand?.name);
       doc.ref = doc.id = cand;
       const r = await tx`insert into orders (ref, status, phone, doc) values (${cand}, 'received', ${phone}, ${tx.json(doc)}) on conflict (ref) do nothing`;
       if (r.count === 1) ref = cand;
@@ -7459,9 +8420,9 @@ function publicOrderView(o) {
 }
 async function trackOrder(req, refRaw, phoneRaw) {
   await rateLimit(`track:ip:${clientIp(req)}`, 30, 10 * 60);
-  const ref = String(refRaw || "").trim().toUpperCase().replace(/^ST(?=[A-Z0-9]{6}$)/, "ST-");
+  const ref = String(refRaw || "").trim().toUpperCase().replace(/\s+/g, "").replace(/^([A-Z]{2,3})(?=[A-Z0-9]{6}$)/, "$1-");
   const phone = normPhone(phoneRaw);
-  if (!/^ST-[A-Z0-9]{6}$/.test(ref) || !phone) return null;
+  if (!/^[A-Z]{2,3}-[A-Z0-9]{6}$/.test(ref) || !phone) return null;
   const rows = await sql()`select doc from orders where ref = ${ref} and phone = ${phone}`;
   if (!rows.length) return null;
   const o = rows[0].doc;
@@ -7518,26 +8479,26 @@ async function patchOrder(admin, ref, patch) {
 }
 
 // server/webpush.ts
-import crypto5 from "node:crypto";
+import crypto6 from "node:crypto";
 var b64u = (b2) => Buffer.from(b2).toString("base64url");
 var unb64u = (s) => Buffer.from(s, "base64url");
-var hmac2 = (key, data) => crypto5.createHmac("sha256", key).update(data).digest();
+var hmac2 = (key, data) => crypto6.createHmac("sha256", key).update(data).digest();
 function generateVapidKeys() {
-  const { privateKey } = crypto5.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const { privateKey } = crypto6.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = privateKey.export({ format: "jwk" });
   const pub = Buffer.concat([Buffer.from([4]), unb64u(jwk.x), unb64u(jwk.y)]);
   return { publicKey: b64u(pub), privateKey: jwk.d };
 }
 function privateKeyObject(publicKeyB64u, privateKeyB64u) {
   const pub = unb64u(publicKeyB64u);
-  return crypto5.createPrivateKey({ key: { kty: "EC", crv: "P-256", x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33, 65)), d: privateKeyB64u }, format: "jwk" });
+  return crypto6.createPrivateKey({ key: { kty: "EC", crv: "P-256", x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33, 65)), d: privateKeyB64u }, format: "jwk" });
 }
 function vapidAuthHeader(endpoint, keys, subject, expSeconds = 12 * 3600) {
   const aud = new URL(endpoint).origin;
   const header = b64u(Buffer.from(JSON.stringify({ typ: "JWT", alg: "ES256" })));
   const payload = b64u(Buffer.from(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1e3) + expSeconds, sub: subject })));
   const data = `${header}.${payload}`;
-  const sig = crypto5.sign("sha256", Buffer.from(data), { key: privateKeyObject(keys.publicKey, keys.privateKey), dsaEncoding: "ieee-p1363" });
+  const sig = crypto6.sign("sha256", Buffer.from(data), { key: privateKeyObject(keys.publicKey, keys.privateKey), dsaEncoding: "ieee-p1363" });
   return `vapid t=${data}.${b64u(sig)}, k=${keys.publicKey}`;
 }
 function encryptPayload(plaintext, uaPublicB64u, authSecretB64u, opts = {}) {
@@ -7545,7 +8506,7 @@ function encryptPayload(plaintext, uaPublicB64u, authSecretB64u, opts = {}) {
   const authSecret = unb64u(authSecretB64u);
   if (uaPublic.length !== 65 || uaPublic[0] !== 4) throw new Error("bad p256dh key");
   if (authSecret.length < 16) throw new Error("bad auth secret");
-  const ecdh = crypto5.createECDH("prime256v1");
+  const ecdh = crypto6.createECDH("prime256v1");
   if (opts.asPrivate) ecdh.setPrivateKey(unb64u(opts.asPrivate));
   else ecdh.generateKeys();
   const asPublic = ecdh.getPublicKey();
@@ -7553,11 +8514,11 @@ function encryptPayload(plaintext, uaPublicB64u, authSecretB64u, opts = {}) {
   const prkKey = hmac2(authSecret, ecdhSecret);
   const keyInfo = Buffer.concat([Buffer.from("WebPush: info\0"), uaPublic, asPublic]);
   const ikm = hmac2(prkKey, Buffer.concat([keyInfo, Buffer.from([1])]));
-  const salt = opts.salt ?? crypto5.randomBytes(16);
+  const salt = opts.salt ?? crypto6.randomBytes(16);
   const prk = hmac2(salt, ikm);
   const cek = hmac2(prk, Buffer.from("Content-Encoding: aes128gcm\0")).subarray(0, 16);
   const nonce = hmac2(prk, Buffer.from("Content-Encoding: nonce\0")).subarray(0, 12);
-  const cipher = crypto5.createCipheriv("aes-128-gcm", cek, nonce);
+  const cipher = crypto6.createCipheriv("aes-128-gcm", cek, nonce);
   const padded = Buffer.concat([plaintext, Buffer.from([2])]);
   const ct = Buffer.concat([cipher.update(padded), cipher.final(), cipher.getAuthTag()]);
   const rs = Buffer.alloc(4);
@@ -7770,18 +8731,262 @@ async function saveImage(dataUrl, by) {
   await sql()`insert into media (id, mime, bytes, size, created_by) values (${id}, ${mime}, ${bytes}, ${bytes.length}, ${by})`;
   return `/m/${id}`;
 }
-async function serveImage(id) {
+var SIZES = [480, 960, 1600];
+async function saveSizes(id, list) {
+  if (!Array.isArray(list) || list.length > SIZES.length) throw new HttpError(400, "Picture sizes are not valid.", "bad_image");
+  for (const x of list) {
+    const m = /^data:image\/(?:webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(x?.data || ""));
+    if (!m || !SIZES.includes(Number(x.w))) throw new HttpError(400, "Picture sizes are not valid.", "bad_image");
+    const bytes = Buffer.from(m[1], "base64"), mime = sniff(bytes);
+    if (!mime || bytes.length > 12e5) throw new HttpError(400, "Picture sizes are not valid.", "bad_image");
+    await sql()`insert into media_sizes (media_id, w, mime, bytes) select ${id}, ${Number(x.w)}, ${mime}, ${bytes} where exists (select 1 from media where id = ${id}) on conflict (media_id, w) do nothing`;
+  }
+}
+async function mediaTodo() {
+  const rows = await sql()`select id from media m where mime <> 'image/gif' and not exists (select 1 from media_sizes s where s.media_id = m.id) order by created_at desc limit 40`;
+  return rows.map((r) => r.id);
+}
+async function serveImage(id, w = 0) {
   if (!/^[A-Za-z0-9]{8,40}$/.test(id)) return new Response("Not found", { status: 404 });
-  const rows = await sql()`select mime, bytes from media where id = ${id}`;
+  const want = SIZES.includes(w) ? w : 0;
+  let small = true;
+  let rows = want ? await sql()`select mime, bytes from media_sizes where media_id = ${id} and w = ${want}` : [];
+  if (!rows.length) {
+    small = !want || (await sql()`select 1 from media_sizes where media_id = ${id} limit 1`).length > 0;
+    rows = await sql()`select mime, bytes from media where id = ${id}`;
+  }
   if (!rows.length) return new Response("Not found", { status: 404 });
   return new Response(new Uint8Array(rows[0].bytes), {
     headers: {
       "content-type": rows[0].mime,
-      "cache-control": "public, max-age=31536000, immutable",
+      // the big picture stands in for a small copy that does not exist yet, so it is kept only briefly under that address
+      "cache-control": small ? "public, max-age=31536000, immutable" : "public, max-age=600",
+      ...small ? { "netlify-cdn-cache-control": "public, durable, max-age=31536000, immutable" } : {},
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox"
     }
   });
+}
+
+// server/insights.ts
+var HOSTS = [
+  [/(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.watch)$/, "facebook"],
+  [/(^|\.)(messenger\.com|m\.me)$/, "messenger"],
+  [/(^|\.)instagram\.com$/, "instagram"],
+  [/(^|\.)threads\.(net|com)$/, "threads"],
+  [/(^|\.)tiktok\.com$/, "tiktok"],
+  [/(^|\.)(whatsapp\.com|wa\.me)$/, "whatsapp"],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, "youtube"],
+  [/(^|\.)google\.[a-z.]{2,6}$/, "google"],
+  [/(^|\.)bing\.com$/, "bing"],
+  [/(^|\.)(duckduckgo\.com|yahoo\.com|yandex\.[a-z]+)$/, "search"],
+  [/(^|\.)(t\.me|telegram\.(org|me))$/, "telegram"],
+  [/(^|\.)(twitter\.com|t\.co|x\.com)$/, "x"],
+  [/(^|\.)pinterest\.[a-z.]{2,6}$/, "pinterest"],
+  [/(^|\.)linkedin\.com$|^lnkd\.in$/, "linkedin"],
+  [/(^|\.)(imo\.im|imo\.com)$/, "imo"]
+];
+var APP_REF = [
+  [/com\.whatsapp/, "whatsapp"],
+  [/com\.facebook\.orca/, "messenger"],
+  [/com\.facebook/, "facebook"],
+  [/com\.instagram/, "instagram"],
+  [/musically|ugc\.trill/, "tiktok"],
+  [/org\.telegram/, "telegram"],
+  [/com\.google\.android\.youtube/, "youtube"],
+  [/com\.google/, "google"],
+  [/com\.imo/, "imo"]
+];
+var ALIAS = { fb: "facebook", ig: "instagram", insta: "instagram", wa: "whatsapp", tt: "tiktok", yt: "youtube", msg: "messenger", tg: "telegram", an: "facebook", facebook_ads: "facebook", instagram_ads: "instagram", twitter: "x" };
+function appOf(ua) {
+  if (/Instagram/i.test(ua)) return "instagram";
+  if (/Threads|Barcelona/i.test(ua)) return "threads";
+  if (/MessengerForiOS|FB_IAB\/MESSENGER|FBAN\/Messenger|Orca-Android/i.test(ua)) return "messenger";
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "facebook";
+  if (/musical_ly|BytedanceWebview|TikTok|trill_/i.test(ua)) return "tiktok";
+  if (/WhatsApp/i.test(ua)) return "whatsapp";
+  if (/Telegram/i.test(ua)) return "telegram";
+  if (/Snapchat/i.test(ua)) return "snapchat";
+  if (/Pinterest/i.test(ua)) return "pinterest";
+  if (/\bimo/i.test(ua)) return "imo";
+  return "";
+}
+function sourceOf(first, ua) {
+  let q = new URLSearchParams();
+  try {
+    q = new URLSearchParams(first.q);
+  } catch {
+  }
+  const clean = (v, n = 60) => String(v || "").trim().toLowerCase().replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, n);
+  const app = appOf(ua);
+  let host = "";
+  try {
+    host = first.ref ? new URL(first.ref).host.toLowerCase().replace(/^www\./, "") : "";
+  } catch {
+  }
+  if (host && first.own && host === first.own.replace(/^www\./, "")) host = "";
+  let medium = clean(q.get("utm_medium"), 40);
+  const campaign = clean(q.get("utm_campaign"), 80);
+  const utm = clean(q.get("utm_source") || q.get("s"), 40);
+  const paid = /cpc|paid|ads?$/.test(medium) || q.has("gclid") || q.has("gbraid") || q.has("wbraid") || q.has("ttclid");
+  let src = utm ? ALIAS[utm] || utm : "";
+  if (!src && /^android-app:/.test(first.ref)) src = (APP_REF.find((x) => x[0].test(first.ref)) || ["", ""])[1];
+  if (!src) src = app;
+  if (!src && host) src = (HOSTS.find((x) => x[0].test(host)) || ["", ""])[1];
+  if (!src && q.has("fbclid")) src = "facebook";
+  if (!src && q.has("ttclid")) src = "tiktok";
+  if (!src && (q.has("gclid") || q.has("gbraid") || q.has("wbraid"))) src = "google";
+  if (!src && host) src = "website";
+  if (!medium && paid) medium = "ad";
+  return { src: src || "direct", medium, campaign, host: host.slice(0, 80), inApp: !!app };
+}
+function deviceOf(ua) {
+  const os2 = /iPad|iPhone|iPod/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /Linux|CrOS/.test(ua) ? "Linux" : "";
+  const device = /iPad|Tablet/.test(ua) || /Android/.test(ua) && !/Mobile/.test(ua) ? "tablet" : /Mobi|iPhone|Android/.test(ua) ? "phone" : "computer";
+  const browser = appOf(ua) ? "app" : /Edg\//.test(ua) ? "Edge" : /OPR|Opera/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung" : /UCBrowser/.test(ua) ? "UC" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+  return { device, os: os2, browser };
+}
+var STEP = { view: 2, add: 3, checkout: 4, field: 5, place: 6 };
+var EVENTS = ["page", "view", "photo", "size", "add", "remove", "bag", "checkout", "field", "error", "place", "search", "cat", "sec", "wa", "call", "track", "wish", "lang", "video", "fit", "link"];
+var beacon = external_exports.object({
+  v: external_exports.string().regex(/^[a-z0-9]{12,40}$/),
+  s: external_exports.string().regex(/^[a-z0-9]{12,40}$/),
+  first: external_exports.object({ ref: external_exports.string().max(600).default(""), q: external_exports.string().max(1500).default(""), path: external_exports.string().max(200).default("/"), lang: external_exports.enum(["bn", "en"]).default("bn"), nw: external_exports.boolean().default(false) }).optional(),
+  dur: external_exports.number().int().min(0).max(6 * 3600).default(0),
+  ev: external_exports.array(external_exports.object({ e: external_exports.enum(EVENTS), p: external_exports.string().regex(/^[A-Za-z0-9_-]{0,40}$/).default(""), x: external_exports.string().max(80).default(""), a: external_exports.number().int().min(0).max(36e5).default(0) })).max(60).default([])
+});
+var none = () => new Response(null, { status: 204 });
+var safeVal = (v) => /\d[\d\s-]{6,}|@/.test(v) ? "\u2022\u2022\u2022" : v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80);
+async function collect(req) {
+  const ua = (req.headers.get("user-agent") || "").slice(0, 400);
+  if (!ua || BOT.test(ua) && !appOf(ua)) return none();
+  const sfs = req.headers.get("sec-fetch-site");
+  if (sfs && sfs !== "same-origin") return none();
+  const b2 = beacon.parse(await readJson(req, 16 * 1024));
+  const s = await getSettings();
+  if (!s.site.track.on) return none();
+  try {
+    await rateLimit(`t:ip:${clientIp(req)}`, 300, 10 * 60);
+    await rateLimit(`t:s:${b2.s}`, 120, 10 * 60);
+  } catch {
+    return none();
+  }
+  const db = sql();
+  const vid = sha2562("v|" + b2.v).slice(0, 24);
+  const step = b2.ev.reduce((m, x) => Math.max(m, STEP[x.e] || 1), 1);
+  const lastOf = (e) => {
+    for (let i = b2.ev.length - 1; i >= 0; i--) if (b2.ev[i].e === e) return b2.ev[i];
+    return null;
+  };
+  const tail = b2.ev[b2.ev.length - 1], fld = lastOf("field"), err = lastOf("error"), sec = lastOf("sec"), prod = lastOf("view");
+  const url = new URL(req.url);
+  await db.begin(async (tx) => {
+    const have = await tx`select 1 from visits where id = ${b2.s}`;
+    if (!have.length) {
+      const f = b2.first || { ref: "", q: "", path: "/", lang: "bn", nw: false };
+      const src = sourceOf({ ref: f.ref, q: f.q, own: url.host }, ua), d = deviceOf(ua), g = clientGeo(req);
+      const path = /^\/[A-Za-z0-9/_-]{0,120}$/.test(f.path) ? f.path : "/";
+      await tx`insert into visits (id, vid, is_new, src, medium, campaign, ref_host, in_app, country, region, city, device, os, browser, lang, landing)
+        values (${b2.s}, ${vid}, ${f.nw}, ${src.src}, ${src.medium}, ${src.campaign}, ${src.host}, ${src.inApp}, ${g.country}, ${g.region}, ${g.city}, ${d.device}, ${d.os}, ${d.browser}, ${f.lang}, ${path}) on conflict (id) do nothing`;
+    }
+    const upd = await tx`update visits set last_at = now(), dur = greatest(dur, ${b2.dur}), step = greatest(step, ${step}), n_events = n_events + ${b2.ev.length},
+        last_ev = case when ${tail ? tail.e : ""} <> '' then ${tail ? tail.e : ""} else last_ev end,
+        last_val = case when ${tail ? tail.e : ""} <> '' then ${tail ? safeVal(tail.x) : ""} else last_val end,
+        last_field = case when ${fld ? fld.x : ""} <> '' then ${fld ? safeVal(fld.x) : ""} else last_field end,
+        last_err = case when ${err ? err.x : ""} <> '' then ${err ? safeVal(err.x) : ""} else last_err end,
+        last_sec = case when ${sec ? sec.x : ""} <> '' then ${sec ? safeVal(sec.x) : ""} else last_sec end,
+        last_pid = case when ${prod ? prod.p : ""} <> '' then ${prod ? prod.p : ""} else last_pid end
+      where id = ${b2.s} and vid = ${vid} returning n_events`;
+    if (upd.length && b2.ev.length && upd[0].n_events <= 400) {
+      const now = Date.now();
+      await tx`insert into visit_events ${tx(b2.ev.map((x) => ({ visit_id: b2.s, at: new Date(now - x.a), ev: x.e, pid: x.p, val: safeVal(x.x) })), "visit_id", "at", "ev", "pid", "val")}`;
+    }
+  });
+  if (Math.random() < 0.01) {
+    await db`delete from visit_events where at < now() - make_interval(days => ${s.site.track.days})`;
+    await db`delete from visits where started_at < now() - make_interval(days => ${Math.max(400, s.site.track.days)})`;
+  }
+  return none();
+}
+async function markOrdered(sess, ref, total) {
+  if (!/^[a-z0-9]{12,40}$/.test(sess || "")) return;
+  const r = await sql()`update visits set step = 7, order_ref = ${ref}, value = value + ${total}, last_ev = 'order', last_at = now() where id = ${sess}`;
+  if (r.count) await sql()`insert into visit_events (visit_id, ev, val) values (${sess}, 'order', ${ref})`;
+}
+var DAY = 864e5;
+var BD = 6 * 36e5;
+function range(url) {
+  const day = (v) => v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(v + "T00:00:00Z") - BD : NaN;
+  const today = Math.floor((Date.now() + BD) / DAY) * DAY - BD;
+  let to = day(url.searchParams.get("to")), from = day(url.searchParams.get("from"));
+  if (isNaN(to)) to = today;
+  if (isNaN(from)) from = to - 6 * DAY;
+  if (from > to) [from, to] = [to, from];
+  if (to - from > 400 * DAY) from = to - 400 * DAY;
+  return { from: new Date(from), to: new Date(to + DAY), days: Math.round((to - from) / DAY) + 1 };
+}
+async function insights(req, url) {
+  await requireAdmin(req, "insights");
+  const db = sql(), { from, to, days } = range(url);
+  const src = (url.searchParams.get("src") || "").slice(0, 40), cc = (url.searchParams.get("cc") || "").slice(0, 2);
+  const W = () => db`started_at >= ${from} and started_at < ${to} ${src ? db`and src = ${src}` : db``} ${cc ? db`and country = ${cc}` : db``}`;
+  const totals = (a, b2) => db`select count(*)::int as visits, count(distinct vid)::int as people, count(*) filter (where is_new)::int as fresh, coalesce(avg(dur), 0)::int as dur,
+      count(*) filter (where step >= 2)::int as s2, count(*) filter (where step >= 3)::int as s3, count(*) filter (where step >= 4)::int as s4, count(*) filter (where step >= 5)::int as s5,
+      count(*) filter (where step >= 6)::int as s6, count(*) filter (where step >= 7)::int as s7, coalesce(sum(value), 0)::int as value
+      from visits where started_at >= ${a} and started_at < ${b2} ${src ? db`and src = ${src}` : db``} ${cc ? db`and country = ${cc}` : db``}`;
+  const by = (col, lim = 12) => db`select ${db(col)} as k, count(*)::int as n, count(*) filter (where step >= 3)::int as c, count(*) filter (where step >= 7)::int as o, coalesce(sum(value), 0)::int as v from visits where ${W()} group by 1 order by n desc limit ${lim}`;
+  const prevFrom = new Date(from.getTime() - days * DAY);
+  const [now, prev, perDay, sources, camps, countries, cities, devices, products, searches, stuckField, stuckErr, sections, live, recent, hours] = await Promise.all([
+    totals(from, to),
+    totals(prevFrom, from),
+    db`select to_char(started_at at time zone 'Asia/Dhaka', 'YYYY-MM-DD') as d, count(*)::int as n, count(*) filter (where step >= 7)::int as o from visits where ${W()} group by 1 order by 1`,
+    by("src"),
+    db`select campaign as k, src, count(*)::int as n, count(*) filter (where step >= 7)::int as o, coalesce(sum(value), 0)::int as v from visits where ${W()} and campaign <> '' group by 1, 2 order by n desc limit 10`,
+    by("country", 20),
+    db`select city as k, country, count(*)::int as n, count(*) filter (where step >= 7)::int as o from visits where ${W()} and city <> '' group by 1, 2 order by n desc limit 10`,
+    by("device", 4),
+    db`select e.pid as k, count(distinct e.visit_id) filter (where e.ev = 'view')::int as views, count(distinct e.visit_id) filter (where e.ev = 'add')::int as adds,
+        count(distinct e.visit_id) filter (where e.ev = 'view' and v.step >= 7)::int as orders
+        from visit_events e join visits v on v.id = e.visit_id where ${W()} and e.pid <> '' and e.ev in ('view', 'add') group by 1 order by views desc limit 15`,
+    db`select lower(e.val) as k, count(distinct e.visit_id)::int as n, bool_or(e.pid = 'none') as nothing from visit_events e join visits v on v.id = e.visit_id where ${W()} and e.ev = 'search' and e.val <> '' group by 1 order by n desc limit 12`,
+    db`select last_field as k, count(*)::int as n from visits where ${W()} and step in (4, 5, 6) group by 1 order by n desc limit 10`,
+    db`select last_err as k, count(*)::int as n from visits where ${W()} and step between 3 and 6 and last_err <> '' group by 1 order by n desc limit 8`,
+    db`select e.val as k, count(distinct e.visit_id)::int as n from visit_events e join visits v on v.id = e.visit_id where ${W()} and e.ev = 'sec' group by 1 order by n desc limit 20`,
+    db`select count(*)::int as n from visits where last_at > now() - interval '5 minutes'`,
+    db`select id, started_at, last_at, src, medium, campaign, country, city, device, os, step, dur, last_ev, last_val, last_field, last_err, last_sec, last_pid, order_ref, value, is_new, landing from visits where ${W()} order by started_at desc limit 40`,
+    db`select extract(hour from started_at at time zone 'Asia/Dhaka')::int as h, count(*)::int as n from visits where ${W()} group by 1 order by 1`
+  ]);
+  return json({
+    from: from.toISOString(),
+    to: to.toISOString(),
+    days,
+    now: now[0],
+    prev: prev[0],
+    perDay,
+    sources,
+    camps,
+    countries,
+    cities,
+    devices,
+    products,
+    searches,
+    stuckField,
+    stuckErr,
+    sections,
+    live: live[0].n,
+    hours,
+    recent: recent.map((r) => ({ ...r, started_at: r.started_at.getTime(), last_at: r.last_at.getTime() }))
+  });
+}
+async function insightVisit(req, id) {
+  await requireAdmin(req, "insights");
+  const [v] = await sql()`select vid from visits where id = ${id}`;
+  if (!v) throw new HttpError(404, "Visit not found.", "not_found");
+  const [ev, others] = await Promise.all([
+    sql()`select at, ev, pid, val from visit_events where visit_id = ${id} order by at, id limit 400`,
+    sql()`select count(*)::int as n from visits where vid = ${v.vid}`
+  ]);
+  return json({ events: ev.map((e) => ({ ...e, at: e.at.getTime() })), visits: others[0].n });
 }
 
 // server/routes.ts
@@ -7811,7 +9016,9 @@ on("GET", "/admin", async ({ req }) => {
   await ensureSeed();
   return renderPage(req, { kind: "admin" });
 });
-on("GET", "/m/([A-Za-z0-9]{8,40})", async ({ params }) => serveImage(params[0]));
+on("GET", "/m/([A-Za-z0-9]{8,40})", async ({ params, url }) => serveImage(params[0], Number(url.searchParams.get("w")) || 0));
+on("GET", "/sitemap\\.xml", async ({ req }) => sitemap(req));
+on("GET", "/robots\\.txt", async ({ req }) => robots(req));
 on("GET", "/admin\\.webmanifest", async () => adminManifest());
 on("GET", "/brand/icon\\.svg", async () => brandIcon());
 on("GET", "/feeds/meta-catalog\\.xml", async ({ req }) => new Response(await catalogFeed(req), {
@@ -7829,9 +9036,17 @@ on("POST", "/api/orders", async ({ req }) => {
   } catch (e) {
     console.warn("cart convert", e);
   }
+  try {
+    await markOrdered(input.visit || "", order.ref, order.total);
+  } catch (e) {
+    console.warn("visit", e);
+  }
   await Promise.allSettled([announceOrder(req, order), capiPurchase(req, order, { fbp: input.fbp, fbc: input.fbc })]);
   return json({ order: publicOrderView(order) }, 201);
 });
+on("POST", "/api/t", async ({ req }) => collect(req));
+on("GET", "/api/admin/insights", async ({ req, url }) => insights(req, url));
+on("GET", "/api/admin/insights/([a-z0-9]{12,40})", async ({ req, params }) => insightVisit(req, params[0]));
 on("POST", "/api/view", async ({ req }) => recordView(req));
 on("POST", "/api/cart", async ({ req }) => saveCart(req));
 on("GET", "/api/cart/([a-z0-9]{8,40})", async ({ params }) => getCart(params[0]));
@@ -7859,8 +9074,13 @@ on("POST", "/api/subscribe", async ({ req }) => {
 var meOf = (a) => ({ id: a.id, name: a.name, email: a.email, role: a.role, isOwner: a.is_owner, mustChange: a.must_change });
 on("POST", "/api/admin/login", async ({ req }) => {
   checkSameOrigin(req);
-  const b2 = external_exports.object({ email: external_exports.string().max(200), password: external_exports.string().max(200) }).parse(await readJson(req, 2048));
-  const { admin, cookie } = await login(req, b2.email, b2.password);
+  const b2 = external_exports.object({ email: external_exports.string().max(200), password: external_exports.string().max(200), code: external_exports.string().max(20).optional().default("") }).parse(await readJson(req, 2048));
+  const { admin, cookie, newDevice } = await login(req, b2.email, b2.password, b2.code);
+  if (newDevice) {
+    const where = `${admin.name} \xB7 ${clientGeo(req).city || clientGeo(req).country || clientIp(req)}`;
+    await notify("system", "Sign-in from a new device", `${where}. If this was not you, change the password now.`);
+    await Promise.allSettled([telegram(`\u26A0\uFE0F New device signed in to the admin panel: ${where}`)]);
+  }
   return json({ me: meOf(admin) }, 200, { "set-cookie": cookie });
 });
 on("POST", "/api/admin/logout", async ({ req }) => {
@@ -7869,6 +9089,28 @@ on("POST", "/api/admin/logout", async ({ req }) => {
   const cookie = await destroySession(req);
   if (a) await audit(a.name, "Signed out", "");
   return json({ ok: true }, 200, { "set-cookie": cookie });
+});
+on("GET", "/api/admin/security", async ({ req }) => securityInfo(req));
+on("POST", "/api/admin/security/signout", async ({ req }) => endSessions(req));
+on("POST", "/api/admin/security/2fa/start", async ({ req }) => twofaStart(req));
+on("POST", "/api/admin/security/2fa/confirm", async ({ req }) => twofaConfirm(req));
+on("POST", "/api/admin/security/2fa/off", async ({ req }) => twofaOff(req));
+on("GET", "/api/admin/backup", async ({ req }) => {
+  const a = await requireAdmin(req, "users", "edit");
+  await rateLimit(`backup:${a.id}`, 10, 60 * 60);
+  const db = sql();
+  const [cfg, categories, settings, products, orders, coupons, subscribers] = await Promise.all([
+    getCfg(),
+    getCategories(),
+    getSettings(),
+    loadProducts(),
+    db`select doc from orders order by created_at`,
+    db`select doc, uses from coupons`,
+    db`select email, lang from subscribers`
+  ]);
+  await audit(a.name, "Backup downloaded", "");
+  const day = new Date(Date.now() + 6 * 36e5).toISOString().slice(0, 10);
+  return json({ made: (/* @__PURE__ */ new Date()).toISOString(), cfg, categories, settings, products, orders: orders.map((o) => o.doc), coupons, subscribers }, 200, { "content-disposition": `attachment; filename="shop-backup-${day}.json"` });
 });
 on("GET", "/api/admin/me", async ({ req }) => {
   const a = await getAdmin(req);
@@ -7940,9 +9182,21 @@ on("PUT", "/api/admin/cfg", async ({ req }) => {
   const body = await readJson(req, 450 * 1024);
   const cfg = checkCfg(body.cfg);
   if (!can(a.role, "settings", "edit")) cfg.delivery = (await getCfg()).delivery;
+  await keepCfgHistory(a.name);
   const version = await setKVChecked("cfg", cfg, typeof body.version === "number" ? body.version : void 0);
   await audit(a.name, "Website content updated", "");
   return json({ cfg, version });
+});
+on("GET", "/api/admin/cfg/history", async ({ req }) => {
+  await requireAdmin(req, "site", "edit");
+  const rows = await sql()`select id::text, at, who from cfg_history order by id desc`;
+  return json({ history: rows.map((h) => ({ ...h, at: h.at.getTime() })) });
+});
+on("GET", "/api/admin/cfg/history/(\\d{1,15})", async ({ req, params }) => {
+  await requireAdmin(req, "site", "edit");
+  const [h] = await sql()`select value from cfg_history where id = ${params[0]}`;
+  if (!h) throw new HttpError(404, "That version is no longer kept.", "not_found");
+  return json({ cfg: upgradeCfg(h.value) });
 });
 on("PUT", "/api/admin/delivery", async ({ req }) => {
   const a = await requireAdmin(req, "settings", "edit");
@@ -8087,14 +9341,14 @@ on("POST", "/api/admin/stock", async ({ req }) => {
   if (out.d) await audit(a.name, "Stock adjusted", `${b2.sku}: ${out.d > 0 ? "+" : ""}${out.d} \u2192 ${out.stock}`);
   return json({ sku: b2.sku, stock: out.stock, product: await productOut(out.product_id) });
 });
-on("POST", "/api/admin/orders/(ST-[A-Z0-9]{6})/status", async ({ req, params }) => {
+on("POST", "/api/admin/orders/([A-Z]{2,3}-[A-Z0-9]{6})/status", async ({ req, params }) => {
   const a = await requireAdmin(req, "orders", "edit");
   const b2 = statusChangeSchema.parse(await readJson(req, 2048));
   const { order, touched } = await changeStatus(a, params[0], b2.status, b2.note);
   const all = touched.length ? await loadProducts({ withVersion: true }) : [];
   return json({ order, products: all.filter((p) => touched.includes(p.id)), next: allowedNext(order.status) });
 });
-on("PATCH", "/api/admin/orders/(ST-[A-Z0-9]{6})", async ({ req, params }) => {
+on("PATCH", "/api/admin/orders/([A-Z]{2,3}-[A-Z0-9]{6})", async ({ req, params }) => {
   const a = await requireAdmin(req, "orders", "edit");
   const order = await patchOrder(a, params[0], orderPatchSchema.parse(await readJson(req, 8 * 1024)));
   return json({ order });
@@ -8197,13 +9451,27 @@ on("POST", "/api/admin/media", async ({ req }) => {
   const a = await requireAdmin(req);
   if (!can(a.role, "products", "edit") && !can(a.role, "site", "edit")) throw new HttpError(403, "Your role cannot upload images.", "forbidden");
   await rateLimit(`upload:${a.id}`, 120, 60 * 60);
-  const body = await readJson(req, 36e5);
-  return json({ url: await saveImage(body.data, a.name) }, 201);
+  const body = await readJson(req, 48e5);
+  const url = await saveImage(body.data, a.name);
+  if (body.sizes) await saveSizes(url.slice(3), body.sizes);
+  return json({ url }, 201);
+});
+on("GET", "/api/admin/media/todo", async ({ req }) => {
+  const a = await requireAdmin(req);
+  return json({ ids: can(a.role, "products", "edit") || can(a.role, "site", "edit") ? await mediaTodo() : [] });
+});
+on("POST", "/api/admin/media/([A-Za-z0-9]{8,40})/sizes", async ({ req, params }) => {
+  const a = await requireAdmin(req);
+  if (!can(a.role, "products", "edit") && !can(a.role, "site", "edit")) throw new HttpError(403, "Your role cannot upload images.", "forbidden");
+  await saveSizes(params[0], (await readJson(req, 3e6)).sizes);
+  return json({ ok: true });
 });
 
 // server/app.ts
-async function handle(req, ip) {
+var CHANGES = /^\/api\/(orders$|admin\/(cfg|delivery|categories|settings|products|stock|orders)(\/|$))/;
+async function handle(req, ip, geo) {
   setClientIp(req, ip);
+  setClientGeo(req, geo);
   const url = new URL(req.url);
   let path = url.pathname;
   if (!path.startsWith("/") || path.includes("..") || path.length > 300) path = "/404";
@@ -8214,13 +9482,14 @@ async function handle(req, ip) {
   } catch (e) {
     res = errorResponse(e);
   }
+  if (req.method !== "GET" && res.ok && CHANGES.test(path)) await purgePages();
   const h = new Headers(res.headers);
   for (const [k, v] of Object.entries(securityHeaders(req))) if (!h.has(k)) h.set(k, v);
   return new Response(res.body, { status: res.status, headers: h });
 }
 
 // server/entry.ts
-var entry_default = { fetch: (req, ip) => handle(req, ip) };
+var entry_default = { fetch: (req, ip, geo) => handle(req, ip, geo) };
 export {
   entry_default as default
 };

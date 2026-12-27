@@ -10,9 +10,9 @@ import postgres from "postgres";
 const DBURL = process.env.TEST_DATABASE_URL || "";
 const skip = !DBURL ? "set TEST_DATABASE_URL to run integration tests" : false;
 const BASE = "http://test.local";
-let api: { fetch: (r: Request) => Promise<Response> };
+let api: { fetch: (r: Request, ip?: string, geo?: unknown) => Promise<Response> };
 
-async function call(method: string, path: string, body?: unknown, opts: { cookie?: string; csrf?: boolean; ip?: string; origin?: string; ua?: string } = {}) {
+async function call(method: string, path: string, body?: unknown, opts: { cookie?: string; csrf?: boolean; ip?: string; origin?: string; ua?: string; geo?: unknown } = {}) {
   // A client-supplied header that must be ignored: the platform IP (Netlify context.ip) is passed separately.
   const headers: Record<string, string> = { "x-forwarded-for": "6.6.6.6", "x-nf-client-connection-ip": "6.6.6.6" };
   if (body !== undefined) headers["content-type"] = "application/json";
@@ -20,7 +20,7 @@ async function call(method: string, path: string, body?: unknown, opts: { cookie
   if (opts.origin) headers.origin = opts.origin;
   if (opts.cookie) headers.cookie = opts.cookie;
   if (opts.ua) headers["user-agent"] = opts.ua;
-  const res = await api.fetch(new Request(BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }), opts.ip || "10.0.0.1");
+  const res = await api.fetch(new Request(BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }), opts.ip || "10.0.0.1", opts.geo);
   const setCookie = res.headers.get("set-cookie") || "";
   const text = await res.text();
   let json: any = null; try { json = JSON.parse(text); } catch { /* html */ }
@@ -52,14 +52,16 @@ before(async () => {
 test("pages render with security headers and share tags", { skip }, async () => {
   const home = await call("GET", "/");
   assert.equal(home.status, 200);
-  assert.match(home.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
+  // the homepage editor shows the shop in a frame of the same site; no other site may, and nobody may frame the admin
+  assert.match(home.headers.get("content-security-policy") || "", /frame-ancestors 'self'/);
+  assert.match((await call("GET", "/admin")).headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
   assert.equal(home.headers.get("x-content-type-options"), "nosniff");
   const p = await call("GET", "/p/n1");
-  assert.match(p.text, /<meta property="og:title" content="Noor Embroidered Three Piece/);
+  assert.match(p.text, /<meta property="og:title" content="Princess Bow Party Dress/);
   assert.equal((await call("GET", "/p/doesnotexist")).status, 404);
   const feed = await call("GET", "/feeds/meta-catalog.xml");
   assert.match(feed.text, /<g:id>n1<\/g:id>/);
-  assert.match(feed.text, /<g:price>3450\.00 BDT<\/g:price>/);
+  assert.match(feed.text, /<g:price>1590\.00 BDT<\/g:price>/);
 });
 
 test("public data never contains cost prices or secrets", { skip }, async () => {
@@ -83,8 +85,8 @@ test("orders: server prices, delivery, stock and coupons", { skip }, async () =>
   const before = v.stock;
   const r = await call("POST", "/api/orders", { items: [{ pid: "n1", size: v.size, color: v.color, qty: 1 }], customer, pay: "cod", unit: 1, total: 1 }, { ip: "10.1.0.1" });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  assert.equal(r.json.order.sub, 2950); // sale price from the server, not from the browser
-  assert.equal(r.json.order.del, 0);    // inside Dhaka, above ৳2,000
+  assert.equal(r.json.order.sub, 1090); // sale price from the server, not from the browser
+  assert.equal(r.json.order.del, 80);   // inside Dhaka, below the free-delivery amount
   assert.equal(await stockOf("n1", v.size, v.color), before - 1);
 
   const c = await call("PUT", "/api/admin/coupons/SAVE300", { coupon: { code: "SAVE300", type: "fixed", value: 300, min: 1000, maxUses: 1, active: true } }, { cookie: ownerCookie });
@@ -92,8 +94,8 @@ test("orders: server prices, delivery, stock and coupons", { skip }, async () =>
   const o2 = await call("POST", "/api/orders", { items: [{ pid: "n1", size: v.size, color: v.color, qty: 1 }], customer: { ...customer, district: "Gazipur", phone: "01711000002" }, pay: "cod", coupon: "save300" }, { ip: "10.1.0.2" });
   assert.equal(o2.status, 201, JSON.stringify(o2.json));
   assert.equal(o2.json.order.disc, 300);
-  assert.equal(o2.json.order.del, 150);
-  assert.equal(o2.json.order.total, 2950 - 300 + 150);
+  assert.equal(o2.json.order.del, 120);
+  assert.equal(o2.json.order.total, 1090 - 300 + 120);
   const o3 = await call("POST", "/api/orders", { items: [{ pid: "n1", size: v.size, color: v.color, qty: 1 }], customer: { ...customer, phone: "01711000003" }, pay: "cod", coupon: "SAVE300" }, { ip: "10.1.0.3" });
   assert.equal(o3.status, 400); assert.equal(o3.json.code, "cp_used");
 });
@@ -377,4 +379,100 @@ test("installable admin app and icons follow the brand", { skip }, async () => {
   cfg.brand.name = "Sitraya";
   const back = (await call("GET", "/api/admin/data", undefined, { cookie: ownerCookie })).json;
   assert.equal((await call("PUT", "/api/admin/cfg", { cfg, version: back.versions.cfg }, { cookie: ownerCookie })).status, 200);
+});
+
+const PHONE_FB = "Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/480.0.0;]";
+
+test("visitors: app, country, products and the step where they stopped", { skip }, async () => {
+  const v = "a".repeat(24), s = "b".repeat(24), first = { ref: "", q: "?utm_source=facebook&utm_campaign=eid-post-1", path: "/", lang: "bn", nw: true };
+  const geo = { country: { code: "BD" }, city: "Dhaka" }, o = { ua: PHONE_FB, ip: "10.40.0.1", geo };
+  const ev = (e: string, p = "", x = "") => ({ e, p, x, a: 0 });
+  assert.equal((await call("POST", "/api/t", { v, s, first, dur: 4, ev: [ev("page", "", "/"), ev("view", "n1"), ev("add", "n1", "2-3Y")] }, o)).status, 204);
+  assert.equal((await call("POST", "/api/t", { v, s, dur: 30, ev: [ev("checkout"), ev("field", "", "phone"), ev("error", "", "addr"), ev("search", "none", "school bag 01711000001")] }, o)).status, 204);
+  // robots are not counted, and someone else's visit number cannot be written to
+  await call("POST", "/api/t", { v: "c".repeat(24), s: "d".repeat(24), first, dur: 1, ev: [ev("page")] }, { ...o, ua: "Googlebot/2.1" });
+  await call("POST", "/api/t", { v: "e".repeat(24), s, dur: 1, ev: [ev("view", "n2")] }, o);
+  assert.equal((await call("GET", "/api/admin/insights")).status, 401);
+  const r = (await call("GET", "/api/admin/insights", undefined, { cookie: ownerCookie })).json;
+  assert.equal(r.now.visits, 1); assert.equal(r.now.s5, 1); assert.equal(r.now.s7, 0);
+  assert.deepEqual([r.sources[0].k, r.countries[0].k, r.cities[0].k, r.devices[0].k, r.camps[0].k], ["facebook", "BD", "Dhaka", "phone", "eid-post-1"]);
+  assert.deepEqual([r.products.length, r.products[0].k, r.products[0].adds], [1, "n1", 1]);
+  assert.equal(r.stuckField[0].k, "phone"); assert.equal(r.stuckErr[0].k, "addr");
+  assert.ok(!JSON.stringify(r).includes("01711000001"), "a phone number typed into the search box is never kept");
+  const one = (await call("GET", "/api/admin/insights/" + s, undefined, { cookie: ownerCookie })).json;
+  assert.equal(one.events.length, 7);
+  // the order itself marks the visit as finished
+  const b = await call("GET", "/api/boot"); const p = b.json.products.find((x: any) => x.variants.some((q: any) => q.stock > 0)), q = p.variants.find((x: any) => x.stock > 0);
+  const ord = await call("POST", "/api/orders", { items: [{ pid: p.id, size: q.size, color: q.color, qty: 1 }], customer: { ...customer, phone: "01711000077" }, pay: "cod", visit: s }, { ip: "10.40.0.2" });
+  assert.equal(ord.status, 201, JSON.stringify(ord.json));
+  const r2 = (await call("GET", "/api/admin/insights", undefined, { cookie: ownerCookie })).json;
+  assert.equal(r2.now.s7, 1); assert.equal(r2.sources[0].v, ord.json.order.total);
+  // switched off means nothing is stored
+  const d = (await call("GET", "/api/admin/data", undefined, { cookie: ownerCookie })).json;
+  d.settings.site.track.on = false;
+  assert.equal((await call("PUT", "/api/admin/settings", { settings: d.settings }, { cookie: ownerCookie })).status, 200);
+  await call("POST", "/api/t", { v, s: "f".repeat(24), first, dur: 1, ev: [ev("page")] }, o);
+  assert.equal((await call("GET", "/api/admin/insights", undefined, { cookie: ownerCookie })).json.now.visits, 1);
+});
+
+test("homepage: every section, word and colour is saved; bad values are refused; old versions come back", { skip }, async () => {
+  const get = async () => (await call("GET", "/api/admin/data", undefined, { cookie: ownerCookie })).json.cfg;
+  const put = (cfg: unknown) => call("PUT", "/api/admin/cfg", { cfg }, { cookie: ownerCookie });
+  const cfg = await get(), was = cfg.home.sections[0].h.bn;
+  const a = structuredClone(cfg);
+  a.home.sections[0].h.bn = "নতুন শিরোনাম"; a.home.sections.push({ id: "own1", type: "banner", on: true, img: "", h: { bn: "x", en: "x" } }); a.home.theme.acc = "#112233"; a.words = { add: { bn: "ব্যাগে নিন", en: "Get it" } };
+  a.pages = { ...(a.pages || {}) }; a.pages["page-x1"] = { on: true, title: { bn: "নতুন পেজ", en: "New" }, body: { bn: "x", en: "x" } };
+  assert.equal((await put(a)).status, 200);
+  const shop = (await call("GET", "/api/boot")).json.cfg;
+  assert.equal(shop.home.sections[0].h.bn, "নতুন শিরোনাম"); assert.equal(shop.home.sections.at(-1).id, "own1"); assert.equal(shop.words.add.bn, "ব্যাগে নিন"); assert.ok(shop.pages["page-x1"]);
+  for (const bad of [(c: any) => { c.home.theme.acc = "red;}</style>"; }, (c: any) => { c.home.sections[0].bg = "url(x)"; }, (c: any) => { c.home.sections.at(-1).img = "javascript:alert(1)"; }, (c: any) => { c.home.sections = []; }, (c: any) => { c.home.sections.push({ id: "own1", type: "text" }); }, (c: any) => { c.home.ages[0].id = "2 3\""; }, (c: any) => { c.words = { "a<b": { bn: "x" } }; }]) {
+    const c = structuredClone(a); bad(c); assert.equal((await put(c)).status, 400, bad.toString());
+  }
+  const h = (await call("GET", "/api/admin/cfg/history", undefined, { cookie: ownerCookie })).json.history;
+  const old = (await call("GET", "/api/admin/cfg/history/" + h[0].id, undefined, { cookie: ownerCookie })).json.cfg;
+  assert.equal(old.home.sections[0].h.bn, was);
+  assert.equal((await call("GET", "/api/admin/cfg/history")).status, 401);
+});
+
+test("pictures: small copies are served to phones, and only real pictures are kept", { skip }, async () => {
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const up = await call("POST", "/api/admin/media", { data: png, sizes: [{ w: 480, data: png }] }, { cookie: ownerCookie });
+  assert.equal(up.status, 201, JSON.stringify(up.json));
+  for (const q of ["", "?w=480", "?w=1600", "?w=77"]) { const r = await call("GET", up.json.url + q); assert.equal(r.status, 200, q); assert.match(r.headers.get("cache-control") || "", /immutable/); }
+  const bad = await call("POST", up.json.url.replace("/m/", "/api/admin/media/") + "/sizes", { sizes: [{ w: 960, data: "data:image/png;base64," + Buffer.from("<script>").toString("base64") }] }, { cookie: ownerCookie });
+  assert.equal(bad.status, 400);
+  assert.equal((await call("POST", "/api/admin/media", { data: png })).status, 401);
+});
+
+test("search engines get a site map; the admin is not in it", { skip }, async () => {
+  const m = await call("GET", "/sitemap.xml"); assert.equal(m.status, 200); assert.match(m.text, /\/p\/n1</); assert.ok(!m.text.includes("/admin"));
+  assert.match((await call("GET", "/robots.txt")).text, /Disallow: \/admin/);
+});
+
+test("security: two-step sign-in, one-time codes, recovery codes, signing out other devices", { skip }, async () => {
+  const { totpAt } = await import("../server/twofactor");
+  const step = () => Math.floor(Date.now() / 30000);
+  const other = await call("POST", "/api/admin/login", OWNER, { ip: "10.50.0.1" });
+  assert.equal(other.status, 200);
+  const st = await call("POST", "/api/admin/security/2fa/start", {}, { cookie: ownerCookie });
+  assert.match(st.json.uri, /^otpauth:\/\/totp\//);
+  assert.equal((await call("POST", "/api/admin/security/2fa/confirm", { code: "000000" }, { cookie: ownerCookie })).json.code, "bad_code");
+  const on = await call("POST", "/api/admin/security/2fa/confirm", { code: totpAt(st.json.secret, step()) }, { cookie: ownerCookie });
+  assert.equal(on.status, 200, JSON.stringify(on.json)); assert.equal(on.json.codes.length, 8);
+  assert.equal((await call("GET", "/api/admin/me", undefined, { cookie: other.cookie })).status, 401, "other devices are signed out");
+  const need = await call("POST", "/api/admin/login", OWNER, { ip: "10.50.0.2" });
+  assert.equal(need.status, 401); assert.equal(need.json.code, "need_code"); assert.equal(need.cookie, "");
+  const next = totpAt(st.json.secret, step() + 1);
+  assert.equal((await call("POST", "/api/admin/login", { ...OWNER, code: next }, { ip: "10.50.0.3" })).status, 200);
+  assert.equal((await call("POST", "/api/admin/login", { ...OWNER, code: next }, { ip: "10.50.0.4" })).json.code, "bad_code", "a code works once");
+  assert.equal((await call("POST", "/api/admin/login", { ...OWNER, code: on.json.codes[0] }, { ip: "10.50.0.5" })).status, 200);
+  assert.equal((await call("POST", "/api/admin/login", { ...OWNER, code: on.json.codes[0] }, { ip: "10.50.0.6" })).json.code, "bad_code", "a recovery code works once");
+  const info = await call("GET", "/api/admin/security", undefined, { cookie: ownerCookie });
+  assert.equal(info.json.twofa, true); assert.equal(info.json.codesLeft, 7); assert.equal(info.json.sessions.length, 3);
+  assert.equal((await call("POST", "/api/admin/security/signout", { others: true }, { cookie: ownerCookie })).json.sessions.length, 1);
+  assert.equal((await call("POST", "/api/admin/security/2fa/off", { password: "wrong" }, { cookie: ownerCookie })).status, 400);
+  assert.equal((await call("POST", "/api/admin/security/2fa/off", { password: OWNER.password }, { cookie: ownerCookie })).status, 200);
+  const bk = await call("GET", "/api/admin/backup", undefined, { cookie: ownerCookie });
+  assert.equal(bk.status, 200); assert.ok(bk.json.products.length); assert.ok(!/pass_hash|metaTokenEnc|totp/i.test(bk.text));
+  assert.equal((await call("GET", "/api/admin/backup")).status, 401);
 });

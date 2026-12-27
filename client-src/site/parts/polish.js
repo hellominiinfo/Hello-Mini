@@ -11,16 +11,6 @@ $("#bagBody").addEventListener("input", function(e){ if(e.target.dataset.f === "
 ["#zIn", "#zOut"].forEach(function(s){ $(s).addEventListener("click", function(){ if(zoneFromForm()) renderCart(); }); });
 if(DISTRICTS.indexOf("ঢাকা") < 0) DISTRICTS.push("Bandarban","Bhola","Chandpur","Chapainawabganj","Chuadanga","Gaibandha","Gopalganj","Joypurhat","Jhalokati","Jhenaidah","Khagrachhari","Kishoreganj","Kurigram","Lakshmipur","Lalmonirhat","Madaripur","Magura","Meherpur","Naogaon","Narail","Natore","Nilphamari","Panchagarh","Pirojpur","Rajbari","Rangamati","Satkhira","Shariatpur","Sherpur","Sirajganj","Sunamganj","Thakurgaon","Barguna","Bagerhat","ঢাকা");
 
-// keep the in-memory data in step with other tabs (admin edits, other orders)
-function reloadDB(){
-  var d = store.get(DBKEY, null); if(!d || d.v !== 4) return false;
-  DB = d; cfg = DB.cfg; P = DB.products; CATS = DB.categories; reindex(); return true;
-}
-window.addEventListener("storage", function(e){
-  if(e.key !== DBKEY) return;
-  if(reloadDB()){ try{ if(typeof adminMode !== "undefined" && adminMode){ if(typeof aRender === "function") aRender(); } else renderAll(true); }catch(x){} }
-});
-
 // remove / shrink bag lines that no longer have stock
 function clampCart(){
   var changed = false;
@@ -36,44 +26,6 @@ function clampCart(){
 }
 function openCart(){ clampCart(); if(bagView === "done") bagView = "cart"; renderCart(); openPanel($("#cart")); }
 
-function placeOrder(){
-  if(placing) return;
-  reloadDB(); zoneFromForm();
-  if(clampCart()){ bagView = "cart"; renderCart(); return; }
-  if(!validateCo()){ renderCart(); var f = $("#bagBody .cf.bad input, #bagBody .cf.bad textarea"); if(f) f.focus(); return; }
-  placing = true; $("#checkout").disabled = true;
-  var lines = [], problem = "";
-  cart.forEach(function(l){
-    var p = BY[l.id];
-    if(!p || p.status !== "active"){ problem = fill(t("stock_changed"), p ? nm(p) : "?"); return; }
-    if(stockOf(p, l.size, l.color) < l.qty){ problem = fill(t("stock_changed"), nm(p)); return; }
-    var v = variantOf(p, l.size, l.color);
-    lines.push({pid:p.id, en:p.en, bn:p.bn, sku:v.sku, size:l.size, color:l.color, qty:l.qty, unit:price(p)});
-  });
-  if(problem){ placing = false; $("#checkout").disabled = false; toast(problem, ""); bagView = "cart"; renderCart(); return; }
-  var s = totals(), cr = coupon ? couponCheck(coupon, s.sub) : null, now = Date.now();
-  if(coupon && !(cr && cr.ok)){ coupon = ""; s = totals(); }
-  var o = {id:"", ref:newRef(), at:now, demo:false, source:"web",
-    customer:{name:form.name.trim(), phone:normPhone(form.phone), wa:normPhone(form.wa), district:form.district.trim(), area:form.area.trim(), po:String(form.po || "").trim(), addr:form.addr.trim(), note:form.note.trim()},
-    zone:zone, items:lines, sub:s.sub, disc:s.disc, coupon:cr && cr.ok ? cr.c.code : "", del:s.del, total:s.tot,
-    pay:form.pay, trx:form.pay === "cod" ? "" : form.trx.trim(), payStatus:form.pay === "cod" ? "unpaid" : "verify",
-    status:"received", history:[{s:"received", at:now, by:"customer"}], courier:"", tracking:"", notes:"", stockOut:true};
-  o.id = o.ref;
-  lines.forEach(function(x){
-    var p = BY[x.pid], v = variantOf(p, x.size, x.color);
-    v.stock -= x.qty;
-    DB.moves.unshift({at:now, pid:p.id, sku:v.sku, d:-x.qty, why:"Order " + o.ref});
-    if(v.stock <= DB.settings.lowStock && DB.settings.notif.stock) notify("stock", (v.stock ? "Low stock: " : "Out of stock: ") + p.en, v.sku + " · " + v.stock + " left", p.id);
-  });
-  if(cr && cr.ok) cr.c.uses++;
-  DB.orders.unshift(o);
-  if(DB.settings.notif.order) notify("order", "New order " + o.ref, o.customer.name + " · " + amtS(o.total) + " · " + o.customer.district, o.ref);
-  saveDB();
-  cart = []; coupon = ""; form.trx = ""; form.note = ""; saveCart();
-  lastOrder = o; bagView = "done"; placing = false; $("#checkout").disabled = false;
-  renderCart(); renderGrids(); renderTop();
-  doneExtras(o);
-}
 function payLabel(k){ return k === "cod" ? t("pay_cod") : ({bkash:"bKash", nagad:"Nagad", rocket:"Rocket"})[k] || k; }
 function doneExtras(o){
   $("#bagN").textContent = num(0);
@@ -103,28 +55,9 @@ function saveCart(){
   $("#mcN").textContent = num(s.n) + " " + (L === "en" && s.n === 1 ? "Item" : t("items")); $("#mcT").textContent = money(s.sub);
 }
 
-// "All" shows every product, new ones first, two full rows
-function listFor(id){
-  var A2 = PL();
-  if(id === "all") return A2.filter(function(p){ return p.isNew; }).concat(A2.filter(function(p){ return !p.isNew; })).slice(0, 10);
-  if(id === "sale") return A2.filter(function(p){ return off(p); });
-  return A2.filter(function(p){ return p.cat === id; });
-}
-
-// search: Bangla/English spellings and synonyms
-var SYN = [["burka","borka","burqa","burkha","borkha","বোরকা","বুরকা","abaya","আবায়া"],["three piece","3 piece","3piece","threepiece","থ্রি পিস","থ্রি-পিস","৩ পিস","salwar","সালোয়ার"],["hijab","হিজাব","khimar","খিমার","niqab","নিকাব"],["kurti","কুর্তি","kurta","কুর্তা","tunic"],["panjabi","punjabi","পাঞ্জাবি","men","পুরুষ"],["kids","kid","baby","শিশু","বাচ্চা","girls"],["saree","sari","শাড়ি","শাড়ী"]];
+// search: Bangla/English spellings and synonyms (the list is edited in the admin panel)
+var SYN = [];
 function qTerms(q){ var out = [q]; SYN.forEach(function(g){ if(g.some(function(w){ return q.indexOf(w) > -1 || w.indexOf(q) === 0 && q.length > 2; })) out = out.concat(g); }); return out; }
-function runSearch(){
-  var q = enDigits($("#q").value).trim().toLowerCase(), terms = q ? qTerms(q) : [];
-  var res = PL().filter(function(p){
-    if(!q) return true;
-    var hay = (p.en + " " + p.bn + " " + (CAT[p.cat] ? CAT[p.cat].en + " " + CAT[p.cat].bn : "") + " " + (p.sku || "")).toLowerCase();
-    return terms.some(function(w){ return hay.indexOf(w) > -1; });
-  });
-  $("#sres").innerHTML = res.length ? res.map(function(p, i){
-    return '<button data-qv="'+p.id+'" style="animation-delay:'+(i*30)+'ms"><span class="th" style="--tint:'+p.tint+'"><img src="'+I(p.img || p.id)+'" alt=""></span><span><b>'+esc(nm(p))+'</b><span style="color:var(--muted);font-size:14px;display:block">'+esc(alt(p))+'</span><small>'+money(price(p))+'</small></span></button>';
-  }).join("") : '<p style="color:var(--muted);font-size:17px">'+esc(fill(t("noresult"), q))+'</p>';
-}
 $("#openSearch2").addEventListener("click", function(){ if(typeof touchUI === "function" && touchUI()) return; setTimeout(function(){ var q = $("#q"); if(q) q.focus({preventScroll:true}); }, 120); });
 
 // wishlist opens a real list
@@ -135,14 +68,6 @@ function wishMsg(){
     return '<button data-qv="'+p.id+'"><span class="th" style="--tint:'+p.tint+'"><img src="'+I(p.img || p.id)+'" alt=""></span><span><b>'+esc(nm(p))+'</b><span style="color:var(--muted);font-size:14px;display:block">'+esc(alt(p))+'</span><small>'+money(price(p))+'</small></span></button>'; }).join("") : '<p style="color:var(--muted);font-size:16px">'+esc(t("wish_empty"))+'</p>');
 }
 
-// mobile menu: one label per row plus useful links
-function renderMenu(){
-  var rows = [{id:"all", lb:t("newin"), img:"n2"}, {id:"sale", lb:L === "bn" ? "অফার জোন" : "Offer Zone", img:"b5"}].concat(CATS.map(function(c){ return {id:c.id, lb:c[L], img:c.img}; }));
-  var S = DB.settings.store || {};
-  $("#mnav").innerHTML = rows.map(function(c){ return '<a href="#new" data-cat="'+c.id+'"><span class="th"><img src="'+I(c.img)+'" alt=""></span><span class="ml">'+esc(c.lb)+'</span>'+ic("chevR")+'</a>'; }).join("")
-    + '<div class="mlinks"><a href="#track" data-mtrack>'+ic("route")+esc(t("track"))+'</a><button type="button" data-mwish>'+ic("heart")+esc(t("wishlist"))+'</button>'
-    + (S.phone ? '<a href="tel:'+esc(S.phone)+'">'+ic("call")+esc(S.phone)+'</a>' : '') + '<a href="#help" data-close>'+ic("info")+esc(t("help_l"))+'</a></div>';
-}
 $("#mnav").addEventListener("click", function(e){
   if(e.target.closest("[data-mtrack]")){ e.preventDefault(); closeAll(true); if(typeof openTrack === "function") openTrack(); return; }
   if(e.target.closest("[data-mwish]")){ wishMsg(); }
@@ -179,6 +104,7 @@ if(location.hash === "#track" && typeof openTrack === "function") setTimeout(fun
 // mobile: a close button that stays at the top of the product sheet
 (function(){ var m = $("#pm"); if(m && !m.querySelector(".pmx")) m.insertAdjacentHTML("afterbegin", '<button class="x pmx" data-close aria-label="Close">'+ic("x")+'</button>'); })();
 
+/*#admin*/
 // admin helpers
 function setDeep(obj, path, val){ var ks = path.split("."), o = obj; for(var i = 0; i < ks.length - 1; i++){ if(o[ks[i]] == null || typeof o[ks[i]] !== "object") o[ks[i]] = {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = val; }
 var SIZE_ORDER = ["XXS","XS","S","M","L","XL","XXL","2XL","3XL","4XL","5XL","Free","Free Size"];
@@ -204,16 +130,20 @@ document.addEventListener("change", function(e){
 });
 document.addEventListener("click", function(e){
   var b = e.target.closest("[data-pgrm]"); if(b && A.draft){ e.preventDefault(); A.draft.gallery.splice(+b.dataset.pgrm, 1); galRefresh(); return; }
+});
+
+/*#end*/
+document.addEventListener("click", function(e){
   var g = e.target.closest("#pmThumbs [data-gi]"); if(g){ var p = BY[pm.id], list = [p.img || p.id].concat(p.gallery || []); $("#pmImg").src = I(list[+g.dataset.gi]); $("#mstage").classList.toggle("photo", +g.dataset.gi > 0); $$("#pmThumbs button").forEach(function(x){ x.setAttribute("aria-pressed", String(x === g)); }); }
 });
 
 // ================= footer pages (editable from admin) =================
 var PAGE_KEYS = {l_about:"about", l_contact:"contact", l_terms:"terms", l_privacy:"privacy", l_how:"howto", l_pay:"payment", l_ship:"shipping", l_faq:"faq", l_return:"returns", l_exchange:"exchange", l_refund:"refund", l_size:"size"};
 var DEF_PAGES = {
-  about:{bn:"{brand} বাংলাদেশের নারী, পুরুষ ও শিশুদের জন্য প্রিমিয়াম মডেস্ট ফ্যাশন ব্র্যান্ড। বোরকা, আবায়া, হিজাব, থ্রি-পিস, কুর্তি আর উৎসবের পোশাক — সবকিছু আমরা যত্ন করে বাছাই করি, যাতে আরাম আর শালীনতা দুটোই থাকে।\n\n## আমাদের প্রতিশ্রুতি\n- ভালো কাপড় আর পরিষ্কার সেলাই\n- ছবিতে যা দেখবেন, হাতে তা-ই পাবেন\n- সারা বাংলাদেশে ক্যাশ অন ডেলিভারি\n- অর্ডারের পর সাহায্য — ফোন বা হোয়াটসঅ্যাপে", en:"{brand} is a premium modest-fashion brand for women, men and kids in Bangladesh. Burqa, abaya, hijab, three piece, kurti and festive wear — every piece is chosen with care so it feels comfortable and modest.\n\n## Our promise\n- Good fabric and clean stitching\n- What you see in the photo is what you get\n- Cash on delivery all over Bangladesh\n- Help after you order — by phone or WhatsApp"},
+  about:HOME_DEF.pages.about,
   contact:{bn:"যেকোনো প্রশ্ন, অর্ডার বা সাইজ নিয়ে সাহায্যের জন্য আমাদের সাথে যোগাযোগ করুন।\n\n- ফোন: {phone}\n- ইমেইল: {email}\n- ঠিকানা: {addr}\n\nপ্রতিদিন সকাল ১০টা থেকে রাত ৮টা পর্যন্ত আমরা উত্তর দিই।", en:"Contact us for any question about orders, sizes or delivery.\n\n- Phone: {phone}\n- Email: {email}\n- Address: {addr}\n\nWe reply every day from 10 am to 8 pm."},
   terms:{bn:"এই ওয়েবসাইট থেকে অর্ডার করলে আপনি নিচের শর্তগুলোতে রাজি হচ্ছেন।\n\n- পণ্যের দাম ও স্টক যেকোনো সময় পরিবর্তন হতে পারে।\n- অর্ডার কনফার্ম করার জন্য আমরা ফোন করতে পারি।\n- ভুল ঠিকানা বা ফোন নম্বরের কারণে ডেলিভারি দেরি হলে তার দায় আমাদের নয়।\n- রিটার্ন ও রিফান্ড আমাদের রিটার্ন পলিসি অনুযায়ী হবে।", en:"By ordering from this website you agree to these terms.\n\n- Prices and stock can change at any time.\n- We may call you to confirm your order.\n- Delays caused by a wrong address or phone number are not our responsibility.\n- Returns and refunds follow our Return Policy."},
-  privacy:{bn:"আপনার নাম, ফোন নম্বর আর ঠিকানা আমরা শুধু অর্ডার ডেলিভারি আর যোগাযোগের জন্য ব্যবহার করি।\n\n- আপনার তথ্য আমরা কারো কাছে বিক্রি করি না।\n- ডেলিভারির জন্য শুধু কুরিয়ার কোম্পানিকে প্রয়োজনীয় তথ্য দেওয়া হয়।\n- আপনি চাইলে আমাদের জানিয়ে আপনার তথ্য মুছে ফেলতে পারেন।", en:"We use your name, phone number and address only to deliver your order and contact you about it.\n\n- We never sell your information.\n- Only the courier gets the details needed for delivery.\n- You can ask us to delete your information at any time."},
+  privacy:{bn:"আপনার নাম, ফোন নম্বর আর ঠিকানা আমরা শুধু অর্ডার ডেলিভারি আর যোগাযোগের জন্য ব্যবহার করি।\n\n- আপনার তথ্য আমরা কারো কাছে বিক্রি করি না।\n- ডেলিভারির জন্য শুধু কুরিয়ার কোম্পানিকে প্রয়োজনীয় তথ্য দেওয়া হয়।\n- সাইট ভালো করতে আমরা দেখি কোন পেজ আর পণ্য দেখা হচ্ছে, কোন দেশ, শহর আর কোন অ্যাপ থেকে আসা হচ্ছে। অর্ডার করলে সেই ভিজিটের সাথে অর্ডার নম্বর মেলানো থাকে। আইপি ঠিকানা এই হিসাবে রাখা হয় না।\n- আপনি চাইলে আমাদের জানিয়ে আপনার তথ্য মুছে ফেলতে পারেন।", en:"We use your name, phone number and address only to deliver your order and contact you about it.\n\n- We never sell your information.\n- Only the courier gets the details needed for delivery.\n- To improve the shop we count which pages and products are viewed, and from which country, city and app. If you order, the order number is linked to that visit. IP addresses are not kept in these counts.\n- You can ask us to delete your information at any time."},
   howto:{bn:"## কীভাবে অর্ডার করবেন\n- পছন্দের পণ্যে চাপ দিন, সাইজ আর রং বেছে নিন।\n- “কার্টে যোগ করুন” বা “এখনই কিনুন” চাপুন।\n- ব্যাগ থেকে “চেকআউট” চাপুন, নাম, ফোন আর ঠিকানা দিন।\n- পেমেন্ট পদ্ধতি বেছে নিয়ে “অর্ডার কনফার্ম করুন” চাপুন।\n- অর্ডার নম্বর সেভ রাখুন — এটা দিয়ে অর্ডার ট্র্যাক করতে পারবেন।\n\nহোয়াটসঅ্যাপেও অর্ডার করতে পারেন।", en:"## How to order\n- Tap the product you like and choose size and colour.\n- Press “Add to cart” or “Buy now”.\n- Open your bag, press “Checkout” and enter your name, phone and address.\n- Choose a payment method and press “Place order”.\n- Keep your order reference — you can track the order with it.\n\nYou can also order on WhatsApp."},
   payment:{bn:"- ক্যাশ অন ডেলিভারি: পণ্য হাতে পেয়ে টাকা দিন।\n- বিকাশ / নগদ / রকেট: সেন্ড মানি করে TrxID দিন, আমরা মিলিয়ে কনফার্ম করব।\n\nঢাকার বাইরে কিছু অর্ডারে ডেলিভারি চার্জ আগে নেওয়া হতে পারে — অর্ডার কনফার্মের সময় জানানো হবে।", en:"- Cash on delivery: pay when you receive the parcel.\n- bKash / Nagad / Rocket: send money and enter the TrxID; we check it and confirm.\n\nFor some orders outside Dhaka we may ask for the delivery charge in advance — we will tell you when we confirm."},
   shipping:{bn:"- ঢাকার ভেতরে ডেলিভারি চার্জ ৳{inside}, সময় ১–২ দিন।\n- ঢাকার বাইরে ডেলিভারি চার্জ ৳{outside}, সময় ২–৪ দিন।\n- ঢাকার ভেতরে ৳{free} বা তার বেশি অর্ডারে ডেলিভারি ফ্রি।\n\nঈদ বা বড় অফারের সময় ডেলিভারিতে ১–২ দিন বেশি লাগতে পারে।", en:"- Inside Dhaka: ৳{inside}, 1–2 days.\n- Outside Dhaka: ৳{outside}, 2–4 days.\n- Free delivery inside Dhaka on orders of ৳{free} or more.\n\nDuring Eid and big sales delivery can take 1–2 extra days."},
@@ -221,7 +151,7 @@ var DEF_PAGES = {
   returns:{bn:"- পণ্য হাতে পাওয়ার ৩ দিনের মধ্যে রিটার্নের অনুরোধ করতে হবে।\n- পণ্য অব্যবহৃত, ধোয়া হয়নি এবং ট্যাগসহ থাকতে হবে।\n- ভুল বা ত্রুটিপূর্ণ পণ্য পেলে রিটার্ন খরচ আমরা দেব।\n- অফারের পণ্য ও কাস্টম মাপের পণ্য রিটার্ন হয় না।", en:"- Ask for a return within 3 days of receiving the parcel.\n- The item must be unused, unwashed and with its tags.\n- If you received a wrong or faulty item, we pay the return cost.\n- Sale items and custom-size items cannot be returned."},
   exchange:{bn:"- সাইজ বা রং বদলাতে চাইলে ৩ দিনের মধ্যে জানান।\n- পণ্য অব্যবহৃত ও ট্যাগসহ থাকতে হবে।\n- এক্সচেঞ্জের ডেলিভারি চার্জ গ্রাহককে দিতে হবে, তবে আমাদের ভুলে হলে আমরা দেব।", en:"- To change size or colour, tell us within 3 days.\n- The item must be unused and with its tags.\n- You pay the delivery charge for the exchange, unless the mistake was ours."},
   refund:{bn:"- রিটার্ন করা পণ্য আমাদের কাছে পৌঁছানোর পর ৩–৫ কর্মদিবসে রিফান্ড দেওয়া হয়।\n- রিফান্ড বিকাশ/নগদে বা যে পদ্ধতিতে টাকা দিয়েছিলেন সেভাবে পাঠানো হয়।\n- ডেলিভারি চার্জ রিফান্ড হয় না, যদি না ভুল আমাদের হয়।", en:"- Refunds are sent within 3–5 working days after the returned item reaches us.\n- We refund by bKash/Nagad or the way you paid.\n- Delivery charges are not refunded unless the mistake was ours."},
-  size:{bn:"## বোরকা ও আবায়া (লম্বা)\n- ৫২ — উচ্চতা ৪'১০\"–৫'০\"\n- ৫৪ — উচ্চতা ৫'১\"–৫'২\"\n- ৫৬ — উচ্চতা ৫'৩\"–৫'৫\"\n- ৫৮ — উচ্চতা ৫'৬\"–৫'৮\"\n\n## থ্রি-পিস ও কুর্তি (বুকের মাপ)\n- M — ৩৮ ইঞ্চি\n- L — ৪০ ইঞ্চি\n- XL — ৪২ ইঞ্চি\n- XXL — ৪৪ ইঞ্চি\n\nপণ্যভেদে মাপ সামান্য আলাদা হতে পারে। নিশ্চিত না হলে আমাদের মেসেজ দিন।", en:"## Burqa & abaya (length)\n- 52 — height 4'10\"–5'0\"\n- 54 — height 5'1\"–5'2\"\n- 56 — height 5'3\"–5'5\"\n- 58 — height 5'6\"–5'8\"\n\n## Three piece & kurti (chest)\n- M — 38 in\n- L — 40 in\n- XL — 42 in\n- XXL — 44 in\n\nSizes can vary a little by product. Message us if you are not sure."}
+  size:HOME_DEF.pages.size
 };
 function pagesCfg(){ cfg.pages = cfg.pages || {}; Object.keys(DEF_PAGES).forEach(function(k){ if(!cfg.pages[k]) cfg.pages[k] = {on:true, body:{bn:DEF_PAGES[k].bn, en:DEF_PAGES[k].en}}; }); return cfg.pages; }
 function pageTitle(k){ var tk = Object.keys(PAGE_KEYS).filter(function(x){ return PAGE_KEYS[x] === k; })[0]; return t(tk); }
@@ -259,6 +189,7 @@ function wirePages(){
 document.addEventListener("click", function(e){ var a = e.target.closest("[data-page]"); if(a && !a.closest("#admin")){ e.preventDefault(); e.stopPropagation(); openPage(a.dataset.page); } }, true);
 wirePages();
 
+/*#admin*/
 // ----- admin: Website pages -----
 PAGES.pages = {t:"Website Pages", bn:"ওয়েবসাইট পেজ", s:"About, policies, FAQ and size guide shown from the footer", ic:"list"};
 NAV.forEach(function(g){ if(g[0] === "Website" && g[1].indexOf("pages") < 0) g[1].push("pages"); });
@@ -293,6 +224,7 @@ document.addEventListener("change", function(e){ var el = e.target; if(el.datase
 
 (function(){ var th = $("#pmThumbs"); if(th && window.MutationObserver) new MutationObserver(function(){ $("#mstage").classList.remove("photo"); }).observe(th, {childList:true}); })();
 
+/*#end*/
 // ----- phones: keep inputs visible above the keyboard on every device -----
 (function(){
   var vv = window.visualViewport, root = document.documentElement;

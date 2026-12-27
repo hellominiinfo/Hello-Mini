@@ -102,7 +102,7 @@ export const siteSchema = z.object({
     title: bi(70).default({ bn: "", en: "" }), desc: bi(160).default({ bn: "", en: "" }),
     logoLight: imgRef.default(""), favicon: imgRef.default(""), appIcon: imgRef.default(""), shareImg: imgRef.default(""),
     appName: z.string().trim().max(45).default(""), appShort: z.string().trim().max(12).default(""),
-    theme: hexColor.default("#0D2B26"), lang: z.enum(["bn", "en"]).default("bn"),
+    theme: hexColor.default("#3A2A22"), lang: z.enum(["bn", "en"]).default("bn"),
   }).default({}),
   img: z.object({ ratio: z.enum(["auto", "1/1", "4/5", "3/4", "2/3"]).default("auto"), fit: z.enum(["contain", "cover"]).default("contain"), bg: hexColor.default("#F4F1EC"), webp: sw(true) }).default({}),
   views: z.object({ on: sw(true), show: sw(false), min: int(0, 100000).default(10) }).default({}),
@@ -115,6 +115,7 @@ export const siteSchema = z.object({
     rowA: secS({ ...S0, d: 5, t: 3, m: 2 }),
     rowB: secS({ ...S0, sec: 4, d: 5, t: 3, m: 2, dir: "rtl" }),
   }).default({}),
+  track: z.object({ on: sw(true), days: int(7, 365).default(90) }).default({}),
   cart: z.object({
     on: sw(true), days: int(1, 60).default(7), cool: int(1, 720).default(24), max: int(1, 5).default(3),
     tpl: z.object({ bn: z.string().max(600).default(""), en: z.string().max(600).default("") }).default({}),
@@ -163,8 +164,12 @@ export function checkCfg(v: unknown): Record<string, unknown> {
     if (typeof x === "string") {
       if (x.length > 20000) throw new HttpError(400, `Text in "${key}" is too long.`, "invalid");
       // names of styles, colours and links must be plain words (they end up inside HTML attributes)
-      if (/^(skin|btn|bg|link|interval|tickerOn|v|on|fit|pos)$/.test(key) && !/^[a-z0-9-]{0,40}$/i.test(x)) throw new HttpError(400, `"${key}" has an invalid value.`, "invalid");
-      if (/^(img|imgM|logo|image|pic|art|light|dark|gold)$/i.test(key) && !isImgRef(x)) throw new HttpError(400, `"${key}" must be an uploaded image or https link.`, "invalid");
+      if (/^(skin|btn|link|interval|tickerOn|v|on|fit|pos|type|kind|head|mode|cat|ic|pid|align)$/.test(key) && !/^[a-z0-9-]{0,40}$/i.test(x)) throw new HttpError(400, `"${key}" has an invalid value.`, "invalid");
+      if (key === "bg" && !/^[a-z0-9-]{0,40}$/i.test(x) && !/^#[0-9a-f]{6}$/i.test(x)) throw new HttpError(400, "A background must be a colour.", "invalid");
+      if (/^(ink|acc|air|sand|cream|photo|brass|bar|col)$/.test(key) && !/^#[0-9a-f]{6}$/i.test(x)) throw new HttpError(400, `The colour "${key}" must look like #3A2A22.`, "invalid");
+      if (key === "ids" && !/^[A-Za-z0-9_-]{1,40}$/.test(x)) throw new HttpError(400, "A chosen product is not valid.", "invalid");
+      if (key === "id" && !/^[A-Za-z0-9_-]{0,40}$/.test(x)) throw new HttpError(400, "An ID may only have letters, numbers and dashes.", "invalid");
+      if (/^(img|imgM|imgA|imgB|bgimg|logo|image|pic|art|light|dark|gold)$/i.test(key) && !isImgRef(x)) throw new HttpError(400, `"${key}" must be an uploaded image or https link.`, "invalid");
       if (/^(vid|video)$/i.test(key) && !isVideoRef(x)) throw new HttpError(400, `"${key}" must be an https video link.`, "invalid");
       return;
     }
@@ -177,6 +182,18 @@ export function checkCfg(v: unknown): Record<string, unknown> {
   const o = v as Record<string, any>;
   o.interval = z.coerce.number().min(2).max(60).catch(6.5).parse(o.interval ?? 6.5);
   if (o.tickerOn !== undefined) o.tickerOn = !!o.tickerOn;
+  if (o.home && typeof o.home === "object") {
+    const h = o.home as Record<string, any>;
+    if (!Array.isArray(h.sections) || !h.sections.length || h.sections.length > 40) throw new HttpError(400, "The homepage needs 1 to 40 sections.", "invalid");
+    const ids = new Set<string>();
+    for (const s of h.sections) { if (!s || typeof s !== "object" || !s.id || !s.type || ids.has(s.id)) throw new HttpError(400, "A homepage section is not valid.", "invalid"); ids.add(s.id); }
+    if (!Array.isArray(h.ages) || !h.ages.length || h.ages.length > 20) throw new HttpError(400, "Keep 1 to 20 ages.", "invalid");
+    for (const a of h.ages) { if (!a || !/^[A-Za-z0-9-]{1,20}$/.test(a.id || "")) throw new HttpError(400, "An age needs a short code such as 2-3Y.", "invalid"); a.h = int(1, 220).parse(a.h || 1); a.c = int(0, 200).parse(a.c || 0); }
+  }
+  if (o.words !== undefined) {
+    if (!o.words || typeof o.words !== "object" || Object.keys(o.words).length > 600) throw new HttpError(400, "The word list is not valid.", "invalid");
+    for (const [k, w] of Object.entries(o.words as Record<string, any>)) if (!/^[A-Za-z0-9_]{1,30}$/.test(k) || !w || typeof w !== "object") throw new HttpError(400, "The word list is not valid.", "invalid");
+  }
   const d = o.delivery || {};
   o.delivery = { inside: int(0, 100000).parse(d.inside ?? 80), outside: int(0, 100000).parse(d.outside ?? 150), free: int(0, 10_000_000).parse(d.free ?? 2000) };
   return o;
@@ -207,6 +224,7 @@ export const orderInputSchema = z.object({
   fbp: z.string().max(200).optional().default(""),
   fbc: z.string().max(400).optional().default(""),
   sid: z.string().regex(/^[a-z0-9]{0,40}$/).optional().default(""),
+  visit: z.string().regex(/^[a-z0-9]{0,40}$/).optional().default(""),
 });
 export type OrderInput = z.infer<typeof orderInputSchema>;
 
@@ -235,4 +253,5 @@ export const statusChangeSchema = z.object({ status: z.enum(STATUSES), note: z.s
 
 export const ROLES = ["Super Admin", "Administrator", "Order Manager", "Product Manager", "Inventory Manager", "Content Manager", "Read-only Analyst"] as const;
 export type Role = (typeof ROLES)[number];
-export const passwordSchema = z.string().min(10, "Password must be at least 10 characters").max(200);
+export const passwordSchema = z.string().min(10, "Password must be at least 10 characters").max(200)
+  .refine((p) => new Set(p.toLowerCase()).size >= 5 && !/^(password|admin|qwerty|1234|demo|hello|sitraya)[\W\d_a-z]{0,6}$/i.test(p) && !/^\d+$/.test(p), "This password is too easy to guess. Mix words, numbers and signs.");

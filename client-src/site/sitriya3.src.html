@@ -664,10 +664,11 @@ html[lang="en"] .dhd h2{font-family:var(--f-disp)}
 <header class="mast" id="top">
   <div class="wrap">
     <button class="act burger" id="openMenu" data-ta="menu"><i data-ic="menu"></i></button>
+    <nav class="navbar" aria-label="Categories"><div class="wrap"></div></nav>
     <a href="#top" class="logo"><img class="brandLogo" data-logo="dark" src="" alt=""></a>
-    <button class="sbox" id="openSearch2" data-ta="search"><span id="typed"></span><b><i data-ic="search"></i></b></button>
     <div class="acts">
       <div class="lang" role="group" aria-label="Language"><button data-lang="bn">বাং</button><button data-lang="en">EN</button></div>
+    <button class="sbox" id="openSearch2" data-ta="search"><span id="typed"></span><b><i data-ic="search"></i></b></button>
       <a class="act hide-m" href="#track"><i data-ic="pin"></i><span data-t="track"></span></a>
       <button class="act hide-m" data-toastk="signin_soon"><i data-ic="user"></i><span data-t="signin"></span></button>
       <button class="act" id="wishBtn"><i data-ic="heart"></i><span data-t="wishlist"></span><i class="cnt" id="wishCount" hidden>0</i></button>
@@ -676,19 +677,6 @@ html[lang="en"] .dhd h2{font-family:var(--f-disp)}
   </div>
 </header>
 
-<nav class="navbar" aria-label="Categories">
-  <div class="wrap">
-    <a class="nl offer" href="#new" data-cat="sale"><i data-ic="fire"></i><span data-t="offer"></span></a>
-    <a class="nl" href="#new" data-cat="abaya" data-t="c_abaya"></a>
-    <a class="nl" href="#new" data-cat="three" data-t="c_three"></a>
-    <a class="nl" href="#new" data-cat="hijab" data-t="c_hijab"></a>
-    <a class="nl" href="#new" data-cat="kurti" data-t="c_kurti"></a>
-    <a class="nl" href="#new" data-cat="women" data-t="c_women"></a>
-    <a class="nl" href="#new" data-cat="men" data-t="c_men"></a>
-    <a class="nl" href="#new" data-cat="kids" data-t="c_kids"></a>
-    <div class="right"><a href="#track" id="track" data-t="track"></a><a href="#help" data-t="help"></a></div>
-  </div>
-</nav>
 
 <main>
 <section class="hero">
@@ -704,6 +692,8 @@ html[lang="en"] .dhd h2{font-family:var(--f-disp)}
   </div>
 </section>
 
+<!-- the sections below the slider: their order, texts and pictures come from the admin panel (parts/kids.js, renderHome) -->
+<div id="secs">
 <section class="sec" id="categories" aria-labelledby="cat-h">
   <div class="wrap">
     <div class="head center rv-me"><span class="kick" data-t="cat_k"></span><h2 id="cat-h" data-t="cat_h"></h2></div>
@@ -714,68 +704,18 @@ html[lang="en"] .dhd h2{font-family:var(--f-disp)}
     </div>
   </div>
 </section>
-
-<section class="promo-sec" aria-label="Offers">
-  <div class="wrap"><div class="promos" id="promos"></div></div>
-</section>
-
-<section class="trust" aria-label="Services">
-  <div class="wrap grid4">
-    <div class="tr"><span class="badge"><i data-ic="truck"></i></span><div><b data-t="tr1t"></b><span data-t="tr1s"></span></div></div>
-    <div class="tr"><span class="badge"><i data-ic="cash"></i></span><div><b data-t="tr2t"></b><span data-t="tr2s"></span></div></div>
-    <div class="tr"><span class="badge"><i data-ic="wa"></i></span><div><b data-t="tr3t"></b><span data-t="tr3s"></span></div></div>
-    <div class="tr"><span class="badge"><i data-ic="route"></i></span><div><b data-t="tr4t"></b><span data-t="tr4s"></span></div></div>
-  </div>
-</section>
-
-<section class="sec" aria-labelledby="top-h">
-  <div class="wrap">
-    <div class="head rv-me"><div><span class="kick" data-t="top_k"></span><h2 id="top-h" data-t="top_h"></h2></div><a class="seeall" href="#new" data-cat="all"><span data-t="see_all"></span><i data-ic="arrow"></i></a></div>
-    <div class="big2" id="big2"></div>
-  </div>
-</section>
-
-<section class="sec" aria-label="Brand">
-  <div class="wrap">
-    <div class="brandban rv-me" id="about">
-      <div class="bb-copy">
-        <img class="lg brandLogo" data-logo="dark" src="" alt="">
-        <h3 id="bbH"></h3>
-        <span class="line1" id="bbL"></span>
-        <div class="vals">
-          <div class="val"><i data-ic="shield"></i><span data-t="v1"></span></div>
-          <div class="val"><i data-ic="layers"></i><span data-t="v2"></span></div>
-          <div class="val"><i data-ic="leaf"></i><span data-t="v3"></span></div>
-          <div class="val"><i data-ic="heart"></i><span data-t="v4"></span></div>
-        </div>
-        <a class="btn b-em" href="#new" data-cat="all"><span data-t="bb_btn"></span><i data-ic="arrow"></i></a>
-      </div>
-      <div class="bb-stage" id="bbStage"></div>
-    </div>
-  </div>
-</section>
-
 <section class="sec" id="new" aria-labelledby="new-h">
   <div class="wrap">
     <div class="head rv-me"><div><span class="kick" data-t="new_k"></span><h2 id="new-h" data-t="new_h"></h2></div><div class="tabs" role="tablist" id="tabs"></div></div>
+    <div class="agebar" id="ageBar" hidden></div>
     <div class="pgrid" id="newGrid"></div>
+    <button class="btn morebtn" id="moreBtn" hidden></button>
   </div>
 </section>
-
-<section class="sec" aria-labelledby="ab-h">
-  <div class="wrap">
-    <div class="head rv-me"><div><span class="kick" data-t="ab_k"></span><h2 id="ab-h" data-t="ab_h"></h2></div><a class="seeall" href="#new" data-cat="abaya"><span data-t="see_all"></span><i data-ic="arrow"></i></a></div>
-    <div class="pgrid" id="rowAbaya"></div>
-  </div>
+<section class="promo-sec" aria-label="Offers">
+  <div class="wrap"><div class="promos" id="promos"></div></div>
 </section>
-
-<section class="sec" aria-labelledby="tp-h">
-  <div class="wrap">
-    <div class="head rv-me"><div><span class="kick" data-t="tp_k"></span><h2 id="tp-h" data-t="tp_h"></h2></div><a class="seeall" href="#new" data-cat="three"><span data-t="see_all"></span><i data-ic="arrow"></i></a></div>
-    <div class="pgrid" id="rowThree"></div>
-  </div>
-</section>
-
+<section class="trust" aria-label="Services"><div class="wrap grid4" id="trust"></div></section>
 <section class="news" aria-labelledby="news-h">
   <div id="leaves" aria-hidden="true"></div>
   <div class="wrap">
@@ -787,6 +727,7 @@ html[lang="en"] .dhd h2{font-family:var(--f-disp)}
     </div>
   </div>
 </section>
+</div>
 </main>
 
 <footer class="ftr" id="help">
@@ -807,11 +748,12 @@ html[lang="en"] .dhd h2{font-family:var(--f-disp)}
           <a href="#top" aria-label="TikTok"><i data-ic="tt"></i></a>
         </div>
       </div>
-      <div><h4 data-t="f_info"></h4><ul><li><a href="#about" data-t="l_about"></a></li><li><a href="#help" data-t="l_contact"></a></li><li><a href="#help" data-t="l_terms"></a></li><li><a href="#help" data-t="l_privacy"></a></li><li><a href="#admin" data-t="admin_login"></a></li></ul></div>
-      <div><h4 data-t="f_shop"></h4><ul><li><a href="#new" data-cat="abaya" data-t="c_abaya"></a></li><li><a href="#new" data-cat="three" data-t="c_three"></a></li><li><a href="#new" data-cat="hijab" data-t="c_hijab"></a></li><li><a href="#new" data-cat="kurti" data-t="c_kurti"></a></li><li><a href="#new" data-cat="men" data-t="c_men"></a></li><li><a href="#new" data-cat="kids" data-t="c_kids"></a></li></ul></div>
-      <div><h4 data-t="f_support"></h4><ul><li><a href="#help" data-t="l_how"></a></li><li><a href="#track" data-t="track"></a></li><li><a href="#help" data-t="l_pay"></a></li><li><a href="#help" data-t="l_ship"></a></li><li><a href="#help" data-t="l_faq"></a></li></ul></div>
-      <div><h4 data-t="f_policy"></h4><ul><li><a href="#help" data-t="l_return"></a></li><li><a href="#help" data-t="l_exchange"></a></li><li><a href="#help" data-t="l_refund"></a></li><li><a href="#help" data-t="l_size"></a></li></ul></div>
+      <div><h4 data-t="f_info"></h4><ul><li><a href="#help" data-t="l_about"></a></li><li><a href="#help" data-t="l_contact"></a></li><li><a href="#help" data-t="l_terms"></a></li><li><a href="#help" data-t="l_privacy"></a></li></ul></div>
+      <div><h4 data-t="f_shop"></h4><ul id="fCats"></ul></div>
+      <div><h4 data-t="f_support"></h4><ul><li><a href="#help" data-t="l_how"></a></li><li><a href="#track" data-t="track"></a></li><li><a href="#help" data-t="l_pay"></a></li><li><a href="#help" data-t="l_ship"></a></li><li><a href="#help" data-t="l_faq"></a></li><li><a href="#help" data-t="l_return"></a></li><li><a href="#help" data-t="l_exchange"></a></li><li><a href="#help" data-t="l_refund"></a></li><li><a href="#help" data-t="l_size"></a></li></ul></div>
+      <div><div class="trkc" id="trkc"></div></div>
     </div>
+    <span class="wmark" id="wordmark" aria-hidden="true"></span>
     <div class="fbot"><span id="fCopy"></span><div class="pays"><span data-t="cod"></span><span class="bk">bKash</span><span class="ng">Nagad</span><span class="rk">Rocket</span></div></div>
   </div>
 </footer>
@@ -929,44 +871,42 @@ function paintIcons(root){ (root||document).querySelectorAll("i[data-ic]").forEa
 
 // ================= language =================
 var T = {
-bn:{offer:"অফার জোন",c_abaya:"বোরকা ও আবায়া",c_three:"থ্রি-পিস",c_hijab:"হিজাব ও খিমার",c_kurti:"কুর্তি",c_women:"নারী",c_men:"পুরুষ",c_kids:"শিশু",
+bn:{offer:"অফার জোন",
  track:"অর্ডার ট্র্যাক",help:"সাহায্য",signin:"সাইন ইন",wishlist:"উইশলিস্ট",cart:"কার্ট",search:"খুঁজুন",menu:"মেনু",prev:"আগের",next:"পরের",close:"বন্ধ করুন",top:"উপরে যান",home:"হোম",categories:"ক্যাটাগরি",customize:"কাস্টমাইজ",
  tr1t:"ফ্রি ডেলিভারি",tr1s:"ঢাকায় ৳২,০০০+ অর্ডারে",tr2t:"ক্যাশ অন ডেলিভারি",tr2s:"পণ্য হাতে পেয়ে টাকা দিন",tr3t:"WhatsApp অর্ডার",tr3s:"এক মেসেজেই অর্ডার করুন",tr4t:"সহজ ট্র্যাকিং",tr4s:"অর্ডারের প্রতিটি ধাপ দেখুন",
- cat_k:"Featured Categories",cat_h:"ফিচারড ক্যাটাগরি",top_k:"Top Selling",top_h:"সবচেয়ে বেশি বিক্রিত",new_k:"New Arrivals",new_h:"নতুন এসেছে",ab_k:"Modest Essentials",ab_h:"বোরকা, আবায়া ও হিজাব",tp_k:"Everyday Elegance",tp_h:"থ্রি-পিস ও কুর্তি",see_all:"সব দেখুন",
- v1:"প্রিমিয়াম কোয়ালিটি",v2:"আরামদায়ক ফেব্রিক",v3:"শালীন ও মার্জিত",v4:"প্রতিটি বোনের জন্য",bb_btn:"কালেকশন দেখুন",
- news_h:"নতুন কালেকশন আর অফার সবার আগে পেতে চান?",news_p:"ইমেইল দিন, নতুন কিছু এলেই আপনাকে জানাব।",news_ph:"আপনার ইমেইল লিখুন",news_alt:"Want new arrivals and offers first?",news_lang:"ভাষা বেছে নিন",subscribe:"সাবস্ক্রাইব",news_ok:"ধন্যবাদ! (ডেমো — এখনো কিছু সেভ হচ্ছে না)",news_bad:"সঠিক ইমেইল লিখুন, যেমন name@example.com",
+ cat_k:"Featured Categories",cat_h:"ফিচারড ক্যাটাগরি",top_k:"Top Selling",top_h:"সবচেয়ে বেশি বিক্রিত",new_k:"New Arrivals",new_h:"নতুন এসেছে",see_all:"সব দেখুন",
+  news_h:"নতুন কালেকশন আর অফার সবার আগে পেতে চান?",news_p:"ইমেইল দিন, নতুন কিছু এলেই আপনাকে জানাব।",news_ph:"আপনার ইমেইল লিখুন",news_alt:"Want new arrivals and offers first?",news_lang:"ভাষা বেছে নিন",subscribe:"সাবস্ক্রাইব",news_ok:"ধন্যবাদ! (ডেমো — এখনো কিছু সেভ হচ্ছে না)",news_bad:"সঠিক ইমেইল লিখুন, যেমন name@example.com",
  f_info:"তথ্য",f_shop:"ক্যাটাগরি",f_support:"সহায়তা",f_policy:"নীতিমালা",l_about:"আমাদের সম্পর্কে",l_contact:"যোগাযোগ",l_terms:"শর্তাবলি",l_privacy:"প্রাইভেসি পলিসি",l_how:"কীভাবে অর্ডার করবেন",l_pay:"পেমেন্ট",l_ship:"শিপিং",l_faq:"প্রশ্নোত্তর",l_return:"রিটার্ন পলিসি",l_exchange:"এক্সচেঞ্জ",l_refund:"রিফান্ড পলিসি",l_size:"সাইজ গাইড",
  addr:"[শোরুমের ঠিকানা], ঢাকা",phone:"[ফোন নম্বর]",email:"[ইমেইল ঠিকানা]",rights:"সর্বস্বত্ব সংরক্ষিত।",cod:"ক্যাশ অন ডেলিভারি",
- about:"{b} — বাংলাদেশের নারী, পুরুষ ও শিশুদের জন্য প্রিমিয়াম মডেস্ট ফ্যাশন: বোরকা, আবায়া, হিজাব, থ্রি-পিস ও আরও অনেক কিছু।",
+ about:"{b} শুধু বাচ্চাদের দোকান: জামা, জুতো, খেলনা আর বেবি কেয়ার, জন্ম থেকে ১০ বছর পর্যন্ত।",
  bag:"আপনার ব্যাগ",inside:"ঢাকার ভিতরে",outside:"ঢাকার বাইরে",subtotal:"সাবটোটাল",delivery:"ডেলিভারি চার্জ",total:"সর্বমোট",checkout:"চেকআউট করুন",wa_order:"WhatsApp-এ অর্ডার",free:"ফ্রি",
- empty_h:"আপনার ব্যাগ খালি",empty_p:"নতুন কালেকশন থেকে শুরু করুন।",start:"শপিং শুরু করুন",maylike:"এগুলোও পছন্দ হতে পারে",each:"প্রতিটি",size:"সাইজ",color:"রঙ",qty:"পরিমাণ",
+ empty_h:"আপনার ব্যাগ খালি",empty_p:"ছোট্ট মনির জন্য কিছু বেছে নিন।",start:"শপিং শুরু করুন",maylike:"এগুলোও পছন্দ হতে পারে",each:"প্রতিটি",size:"সাইজ",color:"রঙ",qty:"পরিমাণ",
  free_need:"আর মাত্র <b>{x}</b> কিনলেই ঢাকায় <b>ফ্রি ডেলিভারি!</b>",free_got:"অভিনন্দন! আপনি <b>ফ্রি ডেলিভারি</b> পাচ্ছেন।",free_out:"ফ্রি ডেলিভারি শুধু ঢাকার ভিতরে প্রযোজ্য।",
- add:"কার্টে যোগ করুন",addcaps:"কার্টে যোগ করুন",buynow:"এখনই কিনুন",waorder:"WhatsApp অর্ডার",callorder:"কল করে অর্ডার",instock:"স্টকে আছে (ডেমো)",save:"সাশ্রয়",newtag:"নতুন",best:"বেস্ট সেলিং",
+ add:"কার্টে যোগ করুন",addcaps:"কার্টে যোগ করুন",buynow:"এখনই কিনুন",waorder:"WhatsApp অর্ডার",callorder:"কল করে অর্ডার",instock:"স্টকে আছে",save:"সাশ্রয়",newtag:"নতুন",best:"বেস্ট সেলিং",
  d1t:"ফ্রি ডেলিভারি",d1s:"ঢাকায় ৳২,০০০+ অর্ডারে",d2t:"ক্যাশ অন ডেলিভারি",d2s:"সারা বাংলাদেশে",
  from:"শুরু মাত্র <strong>{x}</strong> থেকে",from_s:"শুরু {x} থেকে",shopnow:"এখনই দেখুন",allcats:"সব ক্যাটাগরি",
  all:"সব",sale:"অফার",items:"টি পণ্য",added:"ব্যাগে যোগ হয়েছে",viewbag:"ব্যাগ দেখুন",wish_saved:"উইশলিস্টে সেভ হয়েছে",wish_removed:"উইশলিস্ট থেকে সরানো হয়েছে",wish_count:"উইশলিস্টে {x}টি পণ্য আছে",wish_empty:"পছন্দের পণ্যে ♡ চাপুন",
  checkout_soon:"চেকআউট পেজ পরের ধাপে তৈরি হবে",call_soon:"দোকানের ফোন নম্বর অ্যাডমিন প্যানেল থেকে বসবে",signin_soon:"কাস্টমার লগইন পুরো বিল্ডে আসবে",
- search_ph:"কী খুঁজছেন? যেমন: আবায়া",popular:"জনপ্রিয়:",noresult:"\"{x}\" এর সাথে মিলে এমন কিছু পাওয়া যায়নি।",newin:"নতুন এসেছে",
- typed:["আবায়া খুঁজুন…","থ্রি-পিস খুঁজুন…","হিজাব ও খিমার…","বোরকা খুঁজুন…"],empty_cat:"এই ক্যাটাগরিতে এখনো কোনো প্রোডাক্ট নেই।",upload_hint:"এখানে ব্যানার ছবি আপলোড করুন (Customize)"},
-en:{offer:"Offer Zone",c_abaya:"Burqa & Abaya",c_three:"Three Piece",c_hijab:"Hijab & Khimar",c_kurti:"Kurti",c_women:"Women",c_men:"Men",c_kids:"Kids",
+ search_ph:"কী খুঁজছেন? যেমন: পার্টি ড্রেস",popular:"জনপ্রিয়:",noresult:"\"{x}\" এর সাথে মিলে এমন কিছু পাওয়া যায়নি।",newin:"নতুন এসেছে",
+ typed:["পার্টি ড্রেস","শীতের কাপড়"],empty_cat:"এই ক্যাটাগরিতে এখনো কোনো প্রোডাক্ট নেই।",upload_hint:"এখানে ব্যানার ছবি আপলোড করুন (Customize)"},
+en:{offer:"Offer Zone",
  track:"Track Order",help:"Help",signin:"Sign In",wishlist:"Wishlist",cart:"Cart",search:"Search",menu:"Menu",prev:"Previous",next:"Next",close:"Close",top:"Back to top",home:"Home",categories:"Categories",customize:"Customize",
  tr1t:"Free Delivery",tr1s:"Inside Dhaka above ৳2,000",tr2t:"Cash on Delivery",tr2s:"Pay when it arrives",tr3t:"WhatsApp Order",tr3s:"Order in one message",tr4t:"Easy Tracking",tr4s:"Follow every step",
- cat_k:"জনপ্রিয় ক্যাটাগরি",cat_h:"Featured Categories",top_k:"সবচেয়ে বেশি বিক্রিত",top_h:"Top Selling Products",new_k:"নতুন এসেছে",new_h:"New Arrivals",ab_k:"বোরকা, আবায়া ও হিজাব",ab_h:"Modest Essentials",tp_k:"থ্রি-পিস ও কুর্তি",tp_h:"Everyday Elegance",see_all:"See all",
- v1:"Premium Quality",v2:"Comfortable Fabric",v3:"Modest & Elegant",v4:"For Every Sister",bb_btn:"Explore Collection",
- news_h:"Want new arrivals and offers first?",news_p:"Leave your email and we will tell you when something new lands.",news_ph:"Your email address",news_alt:"নতুন কালেকশন আর অফার সবার আগে পেতে চান?",news_lang:"Choose language",subscribe:"Subscribe",news_ok:"Thank you! (Demo: nothing is saved yet)",news_bad:"Enter a valid email, like name@example.com",
+ cat_k:"জনপ্রিয় ক্যাটাগরি",cat_h:"Featured Categories",top_k:"সবচেয়ে বেশি বিক্রিত",top_h:"Top Selling Products",new_k:"নতুন এসেছে",new_h:"New Arrivals",see_all:"See all",
+  news_h:"Want new arrivals and offers first?",news_p:"Leave your email and we will tell you when something new lands.",news_ph:"Your email address",news_alt:"নতুন কালেকশন আর অফার সবার আগে পেতে চান?",news_lang:"Choose language",subscribe:"Subscribe",news_ok:"Thank you! (Demo: nothing is saved yet)",news_bad:"Enter a valid email, like name@example.com",
  f_info:"Information",f_shop:"Shop By",f_support:"Support",f_policy:"Policy",l_about:"About us",l_contact:"Contact us",l_terms:"Terms & Conditions",l_privacy:"Privacy Policy",l_how:"How to Order",l_pay:"Payment",l_ship:"Shipping",l_faq:"FAQ",l_return:"Return Policy",l_exchange:"Exchange",l_refund:"Refund Policy",l_size:"Size Guide",
  addr:"[Showroom address], Dhaka",phone:"[Phone number]",email:"[Email address]",rights:"All rights reserved.",cod:"Cash on Delivery",
- about:"{b} brings premium modest fashion for women, men and kids in Bangladesh: burqa, abaya, hijab, three piece and more.",
+ about:"{b} is a shop just for children: clothes, shoes, toys and baby care, from newborn to 10 years.",
  bag:"Your Bag",inside:"Inside Dhaka",outside:"Outside Dhaka",subtotal:"Subtotal",delivery:"Delivery",total:"Total",checkout:"Proceed to Checkout",wa_order:"Order on WhatsApp",free:"Free",
- empty_h:"Your bag is empty",empty_p:"Start with our new arrivals.",start:"Start shopping",maylike:"You may also like",each:"each",size:"Size",color:"Color",qty:"Qty",
+ empty_h:"Your bag is empty",empty_p:"Pick something for your little one.",start:"Start shopping",maylike:"You may also like",each:"each",size:"Size",color:"Color",qty:"Qty",
  free_need:"Add <b>{x}</b> more for <b>free delivery</b> inside Dhaka!",free_got:"You get <b>free delivery</b> inside Dhaka.",free_out:"Free delivery applies inside Dhaka only.",
- add:"Add to Cart",addcaps:"ADD TO CART",buynow:"BUY NOW",waorder:"WhatsApp Order",callorder:"Call for Order",instock:"In stock (demo)",save:"Save",newtag:"New Arrival",best:"Best Selling",
+ add:"Add to Cart",addcaps:"ADD TO CART",buynow:"BUY NOW",waorder:"WhatsApp Order",callorder:"Call for Order",instock:"In stock",save:"Save",newtag:"New Arrival",best:"Best Selling",
  d1t:"Free delivery",d1s:"Inside Dhaka above ৳2,000",d2t:"Cash on Delivery",d2s:"All over Bangladesh",
  from:"Starting from <strong>{x}</strong>",from_s:"From {x}",shopnow:"Shop now",allcats:"All categories",
  all:"All",sale:"Offers",items:"Items",added:"added to bag",viewbag:"View bag",wish_saved:"Saved to wishlist",wish_removed:"Removed from wishlist",wish_count:"{x} items in your wishlist",wish_empty:"Tap ♡ on a product to save it",
  checkout_soon:"Checkout page comes in the next step",call_soon:"The shop's phone number will be set from the admin panel",signin_soon:"Customer sign-in comes with the full build",
- search_ph:"What are you looking for? e.g. abaya",popular:"Popular:",noresult:"Nothing matches \"{x}\".",newin:"New Arrivals",
- typed:["Search abaya…","Search three piece…","Hijab & khimar…","Search burqa…"],empty_cat:"No products in this category yet.",upload_hint:"Upload a banner image here (Customize)"}
+ search_ph:"What are you looking for? e.g. party dress",popular:"Popular:",noresult:"Nothing matches \"{x}\".",newin:"New Arrivals",
+ typed:["Party dress","Winter wear"],empty_cat:"No products in this category yet.",upload_hint:"Upload a banner image here (Customize)"}
 };
 var L = store.get("st3_lang","bn");
 var t = function(k){ var v = T[L][k]; return v == null ? (T.en[k] == null ? k : T.en[k]) : v; };
@@ -977,50 +917,9 @@ var money = function(n){ return "৳" + num(n); };
 var fill = function(s, x){ return String(s).replace("{x}", x); };
 
 // ================= catalogue (demo) =================
-var CATS = [
-  {id:"abaya", bn:"বোরকা ও আবায়া", en:"Burqa & Abaya", img:"b1", tint:"#EFE6D6"},
-  {id:"three", bn:"থ্রি-পিস", en:"Three Piece", img:"n1", tint:"#E1EEE8"},
-  {id:"hijab", bn:"হিজাব ও খিমার", en:"Hijab & Khimar", img:"b4", tint:"#F5E3EA"},
-  {id:"kurti", bn:"কুর্তি", en:"Kurti", img:"b5", tint:"#FBE5E3"},
-  {id:"women", bn:"নারীদের পোশাক", en:"Women's Wear", img:"x-womens", tint:"#E8E8EC"},
-  {id:"men", bn:"পুরুষদের পোশাক", en:"Men's Fashion", img:"b6", tint:"#E3EDE7"},
-  {id:"kids", bn:"শিশুদের পোশাক", en:"Kids", img:"b7", tint:"#FCE6EC"}
-];
+var CATS = [];
 var CAT = {}; CATS.forEach(function(c){ CAT[c.id] = c; });
-var P = [
-  {id:"n1", en:"Noor Embroidered Three Piece", bn:"নূর এমব্রয়ডারি থ্রি-পিস", cat:"three", price:3450, sale:2950, sizes:["M","L","XL"], colors:["#0F4A3F","#7A2540","#8DB3C2"], tint:"#E1EEE8", isNew:1, top:1,
-   den:"Emerald cotton kameez with gold-tone neckline embroidery, a soft printed dupatta and matching salwar.", dbn:"গোল্ডেন এমব্রয়ডারি করা এমারেল্ড কটন কামিজ, নরম প্রিন্টেড ওড়না আর ম্যাচিং সালোয়ার।"},
-  {id:"n2", en:"Mehr Chiffon Abaya", bn:"মেহের শিফন আবায়া", cat:"abaya", price:4200, sizes:["52","54","56"], colors:["#1C1B19","#3B3F45"], tint:"#EFE9DF", isNew:1,
-   den:"Flowing black chiffon abaya with a gold front trim and wide bell sleeves.", dbn:"সামনে সোনালি ট্রিম আর চওড়া হাতার হালকা কালো শিফন আবায়া।"},
-  {id:"n3", en:"Zarin Block-Print Kurti", bn:"জারিন ব্লক-প্রিন্ট কুর্তি", cat:"kurti", price:1450, sizes:["S","M","L","XL"], colors:["#C98C8C","#D19E2F"], tint:"#F7E6E3", isNew:1,
-   den:"Hand-block style print on breathable cotton for everyday wear.", dbn:"প্রতিদিন পরার জন্য আরামদায়ক কটনে ব্লক-প্রিন্ট ডিজাইন।"},
-  {id:"n4", en:"Ayra Jamdani-Style Saree", bn:"আয়রা জামদানি-স্টাইল শাড়ি", cat:"women", price:5800, sizes:["Free size"], colors:["#F7F0DF","#0F4A3F"], tint:"#F3EEE2", isNew:1,
-   den:"Ivory saree with a woven gold border and a contrasting emerald blouse piece.", dbn:"সোনালি পাড়ের আইভরি শাড়ি, সাথে এমারেল্ড ব্লাউজ পিস।"},
-  {id:"n5", en:"Saba Lawn Three Piece", bn:"সাবা লন থ্রি-পিস", cat:"three", price:2650, sale:2250, sizes:["M","L","XL"], colors:["#8DB3C2","#F6F1E6"], tint:"#E4EEF2", isNew:1,
-   den:"Light sky-blue lawn set with a white dupatta, made for warm days.", dbn:"গরমের দিনের জন্য হালকা আকাশি লন সেট, সাথে সাদা ওড়না।"},
-  {id:"n6", en:"Rida Nida Burqa Set", bn:"রিদা নিদা বোরকা সেট", cat:"abaya", price:3600, sizes:["52","54","56","58"], colors:["#8A7A68","#1C1B19","#5A2B3E"], tint:"#EEE8DF", isNew:1,
-   den:"Two-piece nida burqa with a matching khimar in warm taupe.", dbn:"ম্যাচিং খিমারসহ দুই পিসের নিদা বোরকা সেট।"},
-  {id:"n7", en:"Inaya Festive Kurti", bn:"ইনায়া ফেস্টিভ কুর্তি", cat:"kurti", price:1850, sale:1650, sizes:["S","M","L"], colors:["#D19E2F","#C8526A"], tint:"#FAF0D9", isNew:1,
-   den:"Mustard festive kurti with a contrast placket and printed stripes.", dbn:"কনট্রাস্ট প্ল্যাকেট আর প্রিন্টেড স্ট্রাইপের সরিষা রঙের উৎসবের কুর্তি।"},
-  {id:"n8", en:"Little Maryam Frock", bn:"লিটল মারিয়াম ফ্রক", cat:"kids", price:1250, sizes:["2-3Y","4-5Y","6-7Y"], colors:["#F1B8A0","#EBA3B6"], tint:"#FCEBE4", isNew:1,
-   den:"Peach party frock with a tiered skirt and flower trim.", dbn:"ফুলেল ট্রিম আর ঘের দেওয়া পিচ রঙের পার্টি ফ্রক।"},
-  {id:"b1", en:"Classic Black Abaya", bn:"ক্লাসিক কালো আবায়া", cat:"abaya", price:3200, sale:2850, sizes:["52","54","56","58"], colors:["#1B1A18","#2F4A46"], tint:"#EFE6D6",
-   den:"A clean everyday black abaya with a matching khimar.", dbn:"ম্যাচিং খিমারসহ প্রতিদিনের জন্য ক্লাসিক কালো আবায়া।"},
-  {id:"b2", en:"Luxury Embroidered Burqa", bn:"লাক্সারি এমব্রয়ডারি বোরকা", cat:"abaya", price:3800, sale:3200, sizes:["52","54","56"], colors:["#141312","#0F3B33"], tint:"#F1E7D2", top:1,
-   den:"Long khimar burqa with gold motif embroidery down the front and along the hem.", dbn:"সামনে ও নিচের পাড়ে সোনালি মোটিফ এমব্রয়ডারি করা লম্বা খিমার বোরকা।"},
-  {id:"b3", en:"Georgette Three Piece", bn:"জর্জেট থ্রি-পিস", cat:"three", price:2450, sizes:["M","L","XL"], colors:["#7A2540","#0F4A3F"], tint:"#F6E3E8",
-   den:"Deep maroon georgette set with a rose dupatta.", dbn:"গোলাপি ওড়নাসহ গাঢ় মেরুন জর্জেট সেট।"},
-  {id:"b4", en:"Hijab & Khimar Set", bn:"হিজাব ও খিমার সেট", cat:"hijab", price:1250, sizes:["Free size"], colors:["#A34E72","#4F8077","#1B1A18"], tint:"#F5E3EA",
-   den:"Soft plum khimar with a matching inner abaya.", dbn:"ম্যাচিং ইনার আবায়াসহ নরম প্লাম রঙের খিমার।"},
-  {id:"b5", en:"Floral Kurti", bn:"ফ্লোরাল কুর্তি", cat:"kurti", price:2100, sale:1850, sizes:["S","M","L","XL"], colors:["#C8526A","#0F4A3F"], tint:"#FBE5E3",
-   den:"Rose-red kurti with a cream floral print.", dbn:"ক্রিম ফুলেল প্রিন্টের গোলাপি-লাল কুর্তি।"},
-  {id:"b6", en:"Men's Classic Panjabi", bn:"ক্লাসিক পাঞ্জাবি", cat:"men", price:1450, sizes:["38","40","42","44"], colors:["#1F4B3F","#F1ECE2"], tint:"#E3EDE7",
-   den:"Bottle-green panjabi with a band collar and gold-tone buttons.", dbn:"ব্যান্ড কলার আর সোনালি বোতামের বোতল-সবুজ পাঞ্জাবি।"},
-  {id:"b7", en:"Kids Party Frock", bn:"কিডস পার্টি ফ্রক", cat:"kids", price:950, sizes:["2-3Y","4-5Y","6-7Y"], colors:["#EBA3B6","#F1B8A0"], tint:"#FCE6EC",
-   den:"Pink frock with a tiered skirt for little ones.", dbn:"ছোট্ট মনিদের জন্য ঘের দেওয়া গোলাপি ফ্রক।"},
-  {id:"x-hijab-teal", en:"Teal Khimar Set", bn:"টিল খিমার সেট", cat:"hijab", price:1350, sizes:["Free size"], colors:["#4F8077","#A34E72"], tint:"#E2EEEB",
-   den:"Two-piece khimar set in a calm teal.", dbn:"শান্ত টিল রঙের দুই পিসের খিমার সেট।"}
-];
+var P = [];
 var BY = {}; P.forEach(function(p){ BY[p.id] = p; });
 var nm = function(p){ return p[L]; };
 var alt = function(p){ return L === "bn" ? p.en : p.bn; };
@@ -1030,29 +929,8 @@ var I = function(k){ return !k ? "" : (k.indexOf("data:") === 0 ? k : (IMG[k] ||
 var minOf = function(cat){ return Math.min.apply(null, P.filter(function(p){ return p.cat === cat; }).map(price)); };
 
 // ================= site config (what the admin panel controls) =================
-var DEF = {
-  v:3, skin:"emerald", tickerOn:true, interval:6.5,
-  brand:{name:"Sitraya", logo:""},
-  delivery:{inside:80, outside:150, free:2000},
-  ticker:[
-    {bn:"ঢাকায় ৳২,০০০+ অর্ডারে ফ্রি ডেলিভারি", en:"Free delivery inside Dhaka above ৳2,000"},
-    {bn:"সারা বাংলাদেশে ক্যাশ অন ডেলিভারি", en:"Cash on Delivery all over Bangladesh"},
-    {bn:"নতুন প্রিমিয়াম বোরকা কালেকশন এসেছে", en:"The new premium burka collection is here"},
-    {bn:"WhatsApp-এ সহজেই অর্ডার করুন", en:"Order easily on WhatsApp"}
-  ],
-  slides:[
-    {on:true, img:"cover", bg:"noir", art:[], pill:{bn:"",en:""}, h:{bn:"",en:""}, p:{bn:"",en:""}, btn:{bn:"কালেকশন দেখুন",en:"Shop the Collection"}, link:"abaya"},
-    {on:true, img:"", bg:"emerald", art:["b2","b1","n2"], pill:{bn:"নতুন কালেকশন",en:"New Collection"}, h:{bn:"বোরকা ও আবায়া",en:"Burqa & Abaya"}, p:{bn:"প্রতিদিনের জন্য আরামদায়ক, উৎসবের জন্য অভিজাত। বেছে নিন আপনার পছন্দের ডিজাইন।",en:"Comfortable for every day, refined for every occasion. Find the design that is yours."}, btn:{bn:"এখনই কিনুন",en:"Shop Now"}, link:"abaya"},
-    {on:true, img:"", bg:"plum", art:["b4","x-hijab-teal","b1"], pill:{bn:"নরম ও আরামদায়ক",en:"Soft & Breathable"}, h:{bn:"হিজাব ও খিমার",en:"Hijab & Khimar"}, p:{bn:"নরম ফেব্রিক আর মানানসই রঙে সাজানো হিজাব ও খিমার সেট।",en:"Hijab and khimar sets in soft fabrics and easy colours."}, btn:{bn:"এখনই কিনুন",en:"Shop Now"}, link:"hijab"},
-    {on:true, img:"", bg:"teal", art:["n1","b3","n5"], pill:{bn:"বিশেষ ছাড়",en:"Special Offer"}, h:{bn:"থ্রি-পিস কালেকশন",en:"Three Piece"}, p:{bn:"ঐতিহ্য আর আধুনিকতার মেলবন্ধন, উৎসব থেকে অফিস সব জায়গায় মানানসই।",en:"Tradition meets modern cuts, from festivals to the office."}, btn:{bn:"এখনই কিনুন",en:"Shop Now"}, link:"three"}
-  ],
-  promos:[
-    {on:true, img:"b5", bg:"rose", k:{bn:"নতুন রঙে",en:"New colours"}, h:{bn:"কুর্তি কালেকশন",en:"Kurti Collection"}, link:"kurti"},
-    {on:true, img:"n8", bg:"gold", k:{bn:"ছোট্ট মনিদের জন্য",en:"For little ones"}, h:{bn:"কিডস পার্টি ওয়্যার",en:"Kids' Party Wear"}, link:"kids"},
-    {on:true, img:"b6", bg:"mint", k:{bn:"উৎসবের জন্য",en:"For celebrations"}, h:{bn:"পাঞ্জাবি কালেকশন",en:"Panjabi Collection"}, link:"men"}
-  ],
-  bb:{h:{bn:"শালীনতায় সৌন্দর্য",en:"Beauty in Modesty"}, line:{bn:"আত্মবিশ্বাসে পরিচয়, প্রতিটি বোনের জন্য",en:"Confidence, for every sister"}}
-};
+var HOME_DEF = __HOME_DEF__; // parts/home_def.json, shared with the server
+var DEF = Object.assign({}, HOME_DEF.cfg, {home:HOME_DEF.home});
 var SBG = {
   emerald:{bg:"linear-gradient(125deg,#082721 0%,#0F3B33 55%,#17564A 100%)", glow:"rgba(233,207,146,.30)", label:"Emerald"},
   plum:{bg:"linear-gradient(125deg,#2E1020 0%,#4A1F33 50%,#6E2D4B 100%)", glow:"rgba(255,200,220,.26)", label:"Plum"},
@@ -1060,6 +938,7 @@ var SBG = {
   noir:{bg:"linear-gradient(125deg,#050505 0%,#141210 60%,#241E18 100%)", glow:"rgba(233,207,146,.22)", label:"Noir (black)"},
   navy:{bg:"linear-gradient(125deg,#0B1530 0%,#1A2A55 55%,#2B3F78 100%)", glow:"rgba(233,207,146,.28)", label:"Navy"}
 };
+function bgOf(v){ return /^#[0-9a-fA-F]{6}$/.test(v || "") ? {bg:v, glow:"transparent", label:v} : SBG[v] || SBG.cocoa || SBG.navy; }
 var PBG = {
   rose:{pbg:"linear-gradient(135deg,#FFF1EE,#FBDCD8)", blob:"rgba(200,82,106,.16)", label:"Rose"},
   gold:{pbg:"linear-gradient(135deg,#FFF8E9,#F4E2B8)", blob:"rgba(201,163,90,.24)", label:"Gold"},
@@ -1069,7 +948,7 @@ var PBG = {
 };
 var cfg = (function(){ var c = store.get("st3_cfg", null); return c && c.v === DEF.v ? c : clone(DEF); })();
 function saveCfg(){ if(!store.set("st3_cfg", cfg)) toast(L === "bn" ? "ছবি অনেক বড়, এই ব্রাউজারে সেভ হয়নি" : "Image too large to save in this browser", L === "bn" ? "এই সেশনে দেখাবে, ছোট ছবি দিন" : "It shows for now; try a smaller image"); }
-var BRAND = function(){ return cfg.brand.name || "Sitraya"; };
+var BRAND = function(){ return cfg.brand.name || "Kids Shop"; };
 var logoSrc = function(kind){ return cfg.brand.logo || IMG["logo-" + kind] || ""; };
 
 // ================= state =================
@@ -1081,7 +960,7 @@ var zone = "in", tab = "all";
 function applyStatic(){
   document.documentElement.lang = L;
   document.documentElement.dataset.skin = cfg.skin;
-  document.title = BRAND() + (L === "bn" ? " — প্রিমিয়াম মডেস্ট ফ্যাশন" : " — Premium Modest Fashion");
+  document.title = BRAND() + (L === "bn" ? "" : "");
   $$("[data-t]").forEach(function(el){ el.textContent = t(el.dataset.t); });
   $$("[data-tp]").forEach(function(el){ el.placeholder = t(el.dataset.tp); });
   $$("[data-ta]").forEach(function(el){ el.setAttribute("aria-label", t(el.dataset.ta)); });
@@ -1104,7 +983,7 @@ var cur = 0, timer = null;
 var liveSlides = function(){ return cfg.slides.filter(function(s){ return s.on; }); };
 var sparks = function(){ var s = ""; for(var i = 0; i < 9; i++){ s += '<span class="spark" style="left:'+(8+Math.random()*84).toFixed(1)+'%;top:'+(6+Math.random()*80).toFixed(1)+'%;animation-delay:'+(Math.random()*3).toFixed(2)+'s"></span>'; } return s; };
 function slideHTML(s, i){
-  var g = SBG[s.bg] || SBG.emerald, hasText = !!tx(s.h), tag = i === 0 ? "h1" : "h2";
+  var g = bgOf(s.bg), hasText = !!tx(s.h), tag = i === 0 ? "h1" : "h2";
   var mv = s.vid ? parseVideo(s.vid) : null, fileV = !!(mv && mv.type === "file" && mv.src);
   var cta = '<a class="btn b-gold" href="#new" data-cat="'+esc(s.link)+'">'+esc(tx(s.btn) || t("shopnow"))+' '+ic("arrow")+'</a>' + (mv && !fileV ? '<button type="button" class="btn b-ghost vwatch" data-vpop="'+esc(s.vid)+'">'+ic("play")+esc(t("pvideo"))+'</button>' : '');
   var copy = '<div class="copy">'
@@ -1198,31 +1077,6 @@ $("#cPrev").addEventListener("click", function(){ rail.scrollBy({left:-rail.clie
 $("#cNext").addEventListener("click", function(){ rail.scrollBy({left:rail.clientWidth * .8, behavior:"smooth"}); });
 rail.addEventListener("scroll", railBtns, {passive:true}); window.addEventListener("resize", railBtns);
 
-// ================= top selling & brand banner =================
-function renderTop(){
-  $("#big2").innerHTML = P.filter(function(p){ return p.top; }).map(function(p, i){
-    var o = off(p);
-    return '<article class="bigc rv-me"><span class="ribbon">'+ic("fire")+esc(t("best"))+'</span>'
-      + '<button class="stg" data-qv="'+p.id+'" style="--tint:'+p.tint+'" aria-label="'+esc(nm(p))+'"><span class="stage-shadow" style="--d:6s;--dl:'+(i*.8)+'s"></span><span class="floaty" style="--d:6s;--dl:'+(i*.8)+'s"><img src="'+I(p.id)+'" alt="'+esc(nm(p))+'"></span></button>'
-      + '<div class="info"><span class="cl">'+esc(CAT[p.cat][L])+'</span><h3>'+esc(nm(p))+'</h3><span class="alt">'+esc(alt(p))+'</span>'
-      + '<div class="prc"><span class="now">'+money(price(p))+'</span>'+(o ? '<s>'+money(p.price)+'</s>' : '')+'</div>'
-      + (o ? '<span class="save">'+esc(t("save"))+' '+money(p.price - price(p))+'</span>' : '')
-      + '<div class="btns"><button class="btn b-out" data-add="'+p.id+'">'+ic("bag")+esc(t("add"))+'</button><button class="btn b-em" data-buy="'+p.id+'">'+ic("bolt")+esc(t("buynow"))+'</button></div></div></article>';
-  }).join("");
-}
-function renderBB(){
-  $("#bbH").textContent = tx(cfg.bb.h); $("#bbL").textContent = tx(cfg.bb.line);
-  if($("#bbStage").childElementCount) return;
-  $("#bbStage").innerHTML = [
-    {k:"n2", l:"6%", w:"30%", ph:"40%", pl:"4%", pw:"34%"},
-    {k:"b2", l:"34%", w:"36%", ph:"28%", pl:"33%", pw:"38%"},
-    {k:"n1", l:"68%", w:"30%", ph:"46%", pl:"66%", pw:"32%"}
-  ].map(function(s, i){
-    return '<span class="plinth" style="left:'+s.pl+';width:'+s.pw+';height:'+s.ph+'"></span>'
-      + '<div class="fig" style="left:'+s.l+';width:'+s.w+';bottom:calc('+s.ph+' + 4px)"><div class="floaty" style="--d:'+(6+i*.7)+'s;--dl:'+(i*.5)+'s"><img src="'+I(s.k)+'" alt=""></div></div>';
-  }).join("");
-}
-
 // ================= product grids =================
 function card(p, i){
   var o = off(p), on = !!wish[p.id];
@@ -1237,7 +1091,7 @@ function card(p, i){
     + '<div class="prc"><span class="now">'+money(price(p))+'</span>'+(o ? '<s>'+money(p.price)+'</s>' : '')+'</div>'
     + '<button class="btn b-em add" data-add="'+p.id+'">'+ic("bag")+esc(t("add"))+'</button></div></article>';
 }
-var TABS = ["all","sale","abaya","three","hijab","kurti","women","men","kids"];
+var TABS = ["all"];
 function tabLabel(id){ return id === "all" ? t("all") : id === "sale" ? t("sale") : t("c_" + id); }
 function renderTabs(){ $("#tabs").innerHTML = TABS.map(function(id){ return '<button class="tab" role="tab" aria-selected="'+(id === tab)+'" data-tab="'+id+'">'+esc(tabLabel(id))+'</button>'; }).join(""); }
 function listFor(id){
@@ -1248,8 +1102,6 @@ function listFor(id){
 function renderGrids(){
   var l = listFor(tab);
   $("#newGrid").innerHTML = l.length ? l.map(card).join("") : '<p class="empty">'+esc(t("empty_cat"))+'</p>';
-  $("#rowAbaya").innerHTML = P.filter(function(p){ return p.cat === "abaya" || p.cat === "hijab"; }).slice(0, 5).map(card).join("");
-  $("#rowThree").innerHTML = P.filter(function(p){ return p.cat === "three" || p.cat === "kurti"; }).slice(0, 5).map(card).join("");
   var wc = Object.keys(wish).length; $("#wishCount").textContent = num(wc); $("#wishCount").hidden = !wc;
   observe();
 }
@@ -1385,12 +1237,6 @@ document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeAl
 ["#openMenu", "#tbMenu"].forEach(function(s){ $(s).addEventListener("click", function(){ openPanel($("#menu")); }); });
 function wishMsg(){ var n = Object.keys(wish).length; toast(n ? fill(t("wish_count"), num(n)) : t("wish_empty"), t("wishlist")); }
 $("#wishBtn").addEventListener("click", wishMsg); $("#tbWish").addEventListener("click", wishMsg);
-function renderMenu(){
-  $("#mnav").innerHTML = [{id:"all", bn:t("newin"), en:t("newin"), img:"n2"}, {id:"sale", bn:"অফার জোন", en:"Offer Zone", img:"b5"}].concat(CATS).map(function(c){
-    return '<a href="#new" data-cat="'+c.id+'"><span class="th"><img src="'+I(c.img)+'" alt=""></span>'+esc(c[L])+'<small>'+esc(c[L === "bn" ? "en" : "bn"])+'</small></a>';
-  }).join("");
-}
-
 // ================= product modal =================
 var pm = {};
 var BGS = [function(p){ return "radial-gradient(circle at 50% 55%,#fff 0,"+p.tint+" 70%)"; }, function(){ return "radial-gradient(circle at 50% 55%,#2A2520 0,#0A0908 75%)"; }, function(){ return "radial-gradient(circle at 50% 55%,#FFF8EA 0,#EAD9B4 75%)"; }];
@@ -1409,7 +1255,7 @@ function openPM(id){
 function renderPMInfo(anim){
   var p = BY[pm.id], o = off(p);
   $("#pmInfo").innerHTML = '<button class="x" data-close aria-label="'+esc(t("close"))+'">'+ic("x")+'</button>'
-    + '<span class="crumb">'+esc(t("home"))+' / <b>'+esc(CAT[p.cat][L])+'</b></span>'
+    + '<span class="crumb">'+esc(t("home"))+' / <b>'+esc((CAT[p.cat] || {})[L] || '')+'</b></span>'
     + '<h2 id="pmName">'+esc(nm(p))+'</h2><span class="alt">'+esc(alt(p))+'</span>'
     + '<div class="prc"><span class="now">'+money(price(p))+'</span>'+(o ? '<s>'+money(p.price)+'</s><span class="save">'+esc(t("save"))+' '+money(p.price - price(p))+' ('+num(o)+'%)</span>' : '')+'</div>'
     + '<p class="desc">'+esc(L === "bn" ? p.dbn : p.den)+'</p>'
@@ -1438,10 +1284,6 @@ ms.addEventListener("mousemove", function(e){ var r = ms.getBoundingClientRect()
 ms.addEventListener("mouseleave", function(){ $("#pmImg").style.transform = ""; });
 
 // ================= search =================
-function renderChips(){
-  var words = L === "bn" ? ["আবায়া","বোরকা","থ্রি-পিস","হিজাব","কুর্তি","পাঞ্জাবি"] : ["Abaya","Burqa","Three Piece","Hijab","Kurti","Panjabi"];
-  $("#chips").innerHTML = '<span>'+esc(t("popular"))+'</span>' + words.map(function(w){ return '<button data-chip="'+esc(w)+'">'+esc(w)+'</button>'; }).join("");
-}
 $("#chips").addEventListener("click", function(e){ var b = e.target.closest("[data-chip]"); if(b){ $("#q").value = b.dataset.chip; runSearch(); } });
 function runSearch(){
   var q = $("#q").value.trim().toLowerCase();
@@ -1486,162 +1328,15 @@ $("#nlForm").addEventListener("submit", function(e){
   m.style.color = ""; m.textContent = t("news_ok"); $("#nlEmail").value = "";
 });
 
-// ================= CUSTOMIZE PANEL (admin preview) =================
-var czTab = "slider";
-var CZT = [["slider","Slider · স্লাইডার"],["banners","Banners · ব্যানার"],["brand","Brand · ব্র্যান্ড"],["theme","Theme · থিম"]];
-var linkOpts = function(sel){ return [["all","New arrivals · নতুন"],["sale","Offers · অফার"]].concat(CATS.map(function(c){ return [c.id, c.en + " · " + c.bn]; })).map(function(o){ return '<option value="'+o[0]+'"'+(o[0] === sel ? ' selected' : '')+'>'+esc(o[1])+'</option>'; }).join(""); };
-var bgOpts = function(map, sel){ return Object.keys(map).map(function(k){ return '<option value="'+k+'"'+(k === sel ? ' selected' : '')+'>'+esc(map[k].label)+'</option>'; }).join(""); };
-var fld = function(label, path, val, area){ return '<label class="fld">'+esc(label)+(area ? '<textarea data-path="'+path+'">'+esc(val)+'</textarea>' : '<input type="text" data-path="'+path+'" value="'+esc(val)+'">')+'</label>'; };
-var pair = function(label, path, obj, area){ return '<div class="two">'+fld(label + " (বাংলা)", path + ".bn", obj.bn, area)+fld(label + " (English)", path + ".en", obj.en, area)+'</div>'; };
-var toggle = function(path, on, label){ return '<label class="sw2"><input type="checkbox" data-path="'+path+'"'+(on ? ' checked' : '')+'><i></i>'+esc(label)+'</label>'; };
-var vfield = function(path, val){ val = val || ""; var isUp = val.indexOf("idb:") === 0, mv = val ? parseVideo(val) : null;
-  return '<div class="fld">Video · ভিডিও <span style="font-weight:500">(optional)</span></div><div class="vrow2"><input type="text" data-path="'+path+'" value="'+esc(isUp ? "" : val)+'" placeholder="'+(isUp ? "Uploaded video in use" : "YouTube, Facebook or .mp4 link")+'" aria-label="Video link"><label class="up-btn">'+ic("upload")+'Upload video<input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" data-vidup="'+path+'"></label></div>'
-    + (val ? '<div class="vstat'+(mv ? '' : ' bad')+'">'+(mv ? ic("check") + (isUp ? 'Uploaded video ready' : mv.name + ' video found') + (mv.type === "file" ? ' · plays silently in the background' : ' · adds a “Product video” button') : ic("info") + 'Not a YouTube, Facebook or video-file link')+'<button class="lnkbtn" data-act="clearvid" data-path="'+path+'">Remove</button></div>' : ''); };
-var upl = function(path, img, contain){ return '<div class="imgrow"><span class="pv'+(contain ? ' contain' : '')+'" style="background-image:url(\''+(img ? I(img) : '')+'\')"></span><label class="up-btn">'+ic("upload")+'Upload image · ছবি দিন<input type="file" accept="image/*" data-img="'+path+'"></label>'+(img && img.indexOf("data:") === 0 ? '<button class="lnkbtn" data-act="clearimg" data-path="'+path+'">Remove</button>' : '')+'</div>'; };
-function renderCZ(){
-  $("#czTabs").innerHTML = CZT.map(function(x){ return '<button role="tab" aria-selected="'+(x[0] === czTab)+'" data-cztab="'+x[0]+'">'+esc(x[1])+'</button>'; }).join("");
-  var h = "";
-  if(czTab === "slider"){
-    h += '<div class="blk"><label class="fld">Auto-slide every (seconds) · কত সেকেন্ড পর পর<input type="number" min="3" max="20" step=".5" data-path="interval" data-num="1" value="'+esc(cfg.interval)+'"></label></div>';
-    h += cfg.slides.map(function(s, i){
-      var title = tx(s.h) || (s.img === "cover" ? "Brand cover photo" : "Slide " + (i + 1));
-      return '<div class="blk'+(s.on ? '' : ' off')+'"><div class="blk-h"><b>'+(i + 1)+'. '+esc(title)+'</b>'
-        + '<button class="mini" data-act="up" data-i="'+i+'"'+(i === 0 ? ' disabled' : '')+' aria-label="Move up">'+ic("up2")+'</button>'
-        + '<button class="mini" data-act="down" data-i="'+i+'"'+(i === cfg.slides.length - 1 ? ' disabled' : '')+' aria-label="Move down">'+ic("down2")+'</button>'
-        + '<button class="mini danger" data-act="del" data-i="'+i+'" aria-label="Delete">'+ic("trash")+'</button></div>'
-        + toggle("slides." + i + ".on", s.on, "Show this slide · দেখাও")
-        + '<div class="fld">Banner image · ব্যানার ছবি (empty = illustrated design)</div>' + upl("slides." + i + ".img", s.img)
-        + '<div class="fld">Phone banner · মোবাইলের ছবি <span style="font-weight:500">(optional · e.g. 1080×1080 or 1080×1350)</span></div>' + upl("slides." + i + ".imgM", s.imgM)
-        + '<div class="two"><label class="fld">On phones · ফোনে<select data-path="slides.'+i+'.fit"><option value="fit"'+(s.fit !== "fill" ? ' selected' : '')+'>No crop · পুরো ছবি</option><option value="fill"'+(s.fit === "fill" ? ' selected' : '')+'>Fill · ভরাট</option></select></label>'
-        + '<label class="fld">Keep in view · যে অংশ দেখাবে<select data-path="slides.'+i+'.pos">' + [["top","Top · উপর"],["upper","Upper · উপরের দিক"],["center","Middle · মাঝ"],["lower","Lower · নিচের দিক"],["bottom","Bottom · নিচ"],["left","Left · বাম"],["right","Right · ডান"]].map(function(o){ return '<option value="'+o[0]+'"'+((s.pos || "center") === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join("") + '</select></label></div>'
-        + vfield("slides." + i + ".vid", s.vid)
-        + (s.img === "cover" ? '<button class="lnkbtn" style="align-self:flex-start;color:var(--muted)" data-act="nocover" data-i="'+i+'">Use illustrated design instead</button>' : '')
-        + pair("Heading · শিরোনাম", "slides." + i + ".h", s.h)
-        + pair("Small label · ছোট লেবেল", "slides." + i + ".pill", s.pill)
-        + pair("Text · বিবরণ", "slides." + i + ".p", s.p, true)
-        + pair("Button text · বোতাম", "slides." + i + ".btn", s.btn)
-        + '<div class="two"><label class="fld">Button link · লিংক<select data-path="slides.'+i+'.link">'+linkOpts(s.link)+'</select></label><label class="fld">Background · ব্যাকগ্রাউন্ড<select data-path="slides.'+i+'.bg">'+bgOpts(SBG, s.bg)+'</select></label></div>'
-        + '</div>';
-    }).join("");
-    h += '<div class="addrow"><button class="btn b-em" data-act="addslide">'+ic("plus")+'Add slide · স্লাইড যোগ</button></div>';
-  } else if(czTab === "banners"){
-    h += cfg.promos.map(function(c, i){
-      return '<div class="blk'+(c.on ? '' : ' off')+'"><div class="blk-h"><b>Banner '+(i + 1)+' · '+esc(tx(c.h))+'</b>'
-        + '<button class="mini" data-act="pup" data-i="'+i+'"'+(i === 0 ? ' disabled' : '')+' aria-label="Move up">'+ic("up2")+'</button>'
-        + '<button class="mini" data-act="pdown" data-i="'+i+'"'+(i === cfg.promos.length - 1 ? ' disabled' : '')+' aria-label="Move down">'+ic("down2")+'</button></div>'
-        + toggle("promos." + i + ".on", c.on, "Show · দেখাও") + upl("promos." + i + ".img", c.img, true)
-        + '<label class="fld">Keep in view (photo banners) · যে অংশ দেখাবে<select data-path="promos.'+i+'.pos">' + [["top","Top · উপর"],["upper","Upper · উপরের দিক"],["center","Middle · মাঝ"],["lower","Lower · নিচের দিক"],["bottom","Bottom · নিচ"],["left","Left · বাম"],["right","Right · ডান"]].map(function(o){ return '<option value="'+o[0]+'"'+((c.pos || "center") === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join("") + '</select></label>'
-        + vfield("promos." + i + ".vid", c.vid)
-        + pair("Title · শিরোনাম", "promos." + i + ".h", c.h) + pair("Label · লেবেল", "promos." + i + ".k", c.k)
-        + '<div class="two"><label class="fld">Link · লিংক<select data-path="promos.'+i+'.link">'+linkOpts(c.link)+'</select></label><label class="fld">Colour · রঙ<select data-path="promos.'+i+'.bg">'+bgOpts(PBG, c.bg)+'</select></label></div></div>';
-    }).join("");
-    h += '<div class="blk"><div class="blk-h"><b>Brand banner · ব্র্যান্ড ব্যানার</b></div>' + pair("Heading · শিরোনাম", "bb.h", cfg.bb.h) + pair("Line · লাইন", "bb.line", cfg.bb.line) + '</div>';
-  } else if(czTab === "brand"){
-    h += '<div class="blk"><div class="blk-h"><b>Logo & name · লোগো ও নাম</b></div>'
-      + '<label class="fld">Website name · ওয়েবসাইটের নাম<input type="text" data-path="brand.name" value="'+esc(cfg.brand.name)+'"></label>'
-      + upl("brand.logo", cfg.brand.logo || "logo-dark", true)
-      + '<p style="margin:0;font-size:12.5px;color:var(--muted)">Use a PNG with a transparent background for the best result. · স্বচ্ছ ব্যাকগ্রাউন্ডের PNG দিন।</p></div>';
-    h += '<div class="blk"><div class="blk-h"><b>Announcement bar · উপরের ঘোষণা</b></div>' + toggle("tickerOn", cfg.tickerOn, "Show · দেখাও")
-      + cfg.ticker.map(function(x, i){ return '<div class="blk-h" style="align-items:flex-end">' + '<div style="flex:1">' + pair("Line " + (i + 1), "ticker." + i, x) + '</div><button class="mini danger" data-act="tdel" data-i="'+i+'" aria-label="Delete">'+ic("trash")+'</button></div>'; }).join("")
-      + '<div class="addrow"><button class="btn b-out" data-act="tadd">'+ic("plus")+'Add line · লাইন যোগ</button></div></div>';
-    h += '<div class="blk"><div class="blk-h"><b>Delivery · ডেলিভারি চার্জ (৳)</b></div><div class="two">'
-      + '<label class="fld">Inside Dhaka<input type="number" min="0" data-num="1" data-path="delivery.inside" value="'+cfg.delivery.inside+'"></label>'
-      + '<label class="fld">Outside Dhaka<input type="number" min="0" data-num="1" data-path="delivery.outside" value="'+cfg.delivery.outside+'"></label></div>'
-      + '<label class="fld">Free delivery from (Dhaka) · ফ্রি ডেলিভারি সীমা<input type="number" min="0" data-num="1" data-path="delivery.free" value="'+cfg.delivery.free+'"></label></div>';
-  } else {
-    h += '<div class="blk"><div class="blk-h"><b>Colour theme · রঙের থিম</b></div><div class="skin">'
-      + [["emerald","Emerald & Gold",["#0F3B33","#C9A35A","#FBF7F0"]],["noir","Noir (brand black)",["#141210","#C9A35A","#FBF7F0"]]].map(function(s){ return '<button data-skin="'+s[0]+'" aria-pressed="'+(cfg.skin === s[0])+'"><span>'+s[2].map(function(c){ return '<i style="background:'+c+';border:1px solid #0002"></i>'; }).join("")+'</span>'+esc(s[1])+'</button>'; }).join("")
-      + '</div></div>';
-    h += '<div class="blk"><div class="blk-h"><b>Add to Cart button colour · কার্ট বোতামের রঙ</b></div><div class="skin">'
-      + [["ghorer","Ghorer Bazar style · কমলা আউটলাইন",["#FFFFFF","#F7931E","#E07B00"]],["gold","Gold · সোনালি",["#F3DFA8","#C9A35A","#A9843F"]],["emerald","Emerald · সবুজ",["#1B6252","#0F3B33","#0B2E28"]],["orange","Orange · কমলা",["#FFB15C","#F7931E","#E07B00"]],["black","Black & gold · কালো",["#3A3530","#171512","#C9A35A"]]].map(function(s){ return '<button data-btnc="'+s[0]+'" aria-pressed="'+((cfg.btn || "ghorer") === s[0])+'"><span>'+s[2].map(function(c){ return '<i style="background:'+c+';border:1px solid #0002"></i>'; }).join("")+'</span>'+esc(s[1])+'</button>'; }).join("")
-      + '</div><p style="margin:0;font-size:12.5px;color:var(--muted)">Used for Add to Cart, Buy Now and Checkout on the website.</p></div>';
-    h += '<div class="blk"><div class="blk-h"><b>Reset · আগের অবস্থায় ফেরত</b></div><p style="margin:0;font-size:13.5px;color:var(--muted)">Puts every slide, banner and setting back to the original demo.</p><div class="addrow"><button class="btn b-out" data-act="reset">Reset demo · রিসেট</button></div></div>';
-  }
-  $("#czBody").innerHTML = h;
-}
-function getPath(path){ return path.split(".").reduce(function(o, k){ return o == null ? o : o[k]; }, cfg); }
-function setPath(path, val){ var ks = path.split("."), o = cfg; for(var i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
-var rTimer;
-function liveRefresh(path){
-  clearTimeout(rTimer);
-  rTimer = setTimeout(function(){
-    saveCfg();
-    var root = path.split(".")[0];
-    if(root === "slides" || root === "interval") renderSlides(true);
-    else if(root === "promos") renderPromos();
-    else if(root === "bb") renderBB();
-    else if(root === "ticker" || root === "tickerOn"){ renderTicker(); applyStatic(); }
-    else if(root === "delivery"){ saveCart(); renderCart(); }
-    else applyStatic();
-  }, 180);
-}
-$("#czBody").addEventListener("input", function(e){
-  var el = e.target; if(!el.dataset.path) return;
-  var v = el.type === "checkbox" ? el.checked : el.dataset.num ? Math.max(0, parseFloat(el.value) || 0) : el.value;
-  if(el.dataset.path === "interval") v = Math.min(20, Math.max(3, v || 6.5));
-  setPath(el.dataset.path, v);
-  if(el.type === "checkbox"){ var b = el.closest(".blk"); if(b && /\.on$/.test(el.dataset.path)) b.classList.toggle("off", !v); }
-  liveRefresh(el.dataset.path);
-});
-$("#czBody").addEventListener("change", function(e){
-  var el = e.target;
-  if(el.dataset.img && el.files && el.files[0]){
-    var path = el.dataset.img, f = el.files[0];
-    readImg(f, path.indexOf("brand") === 0 ? 600 : 1800, function(url){ setPath(path, url); saveCfg(); renderAfterImg(path); renderCZ(); });
-  } else if(el.dataset.vidup && el.files && el.files[0]){
-    var vp = el.dataset.vidup; saveVideoFile(el.files[0], function(ref){ setPath(vp, ref); saveCfg(); renderAfterImg(vp); renderCZ(); toast("Video uploaded", el.files[0].name); });
-  } else if(el.tagName === "SELECT"){ setPath(el.dataset.path, el.value); liveRefresh(el.dataset.path); }
-});
-function renderAfterImg(path){ var r = path.split(".")[0]; if(r === "slides") renderSlides(true); else if(r === "promos") renderPromos(); else applyStatic(); }
-function readImg(file, maxW, cb){
-  if(!/^image\//.test(file.type)){ toast("Please choose an image file", "PNG / JPG / WebP"); return; }
-  var r = new FileReader();
-  r.onload = function(){ var im = new Image(); im.onload = function(){
-    var s = Math.min(1, maxW / im.width), c = document.createElement("canvas");
-    c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
-    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-    var fmt = typeof imgFormat === "function" ? imgFormat(file.type === "image/png") : (file.type === "image/png" ? "image/png" : "image/jpeg");
-    cb(c.toDataURL(fmt, fmt === "image/png" ? undefined : .86));
-  }; im.onerror = function(){ toast("That image could not be read", "Try another file"); }; im.src = r.result; };
-  r.readAsDataURL(file);
-}
-$("#cz").addEventListener("click", function(e){
-  var b;
-  if((b = e.target.closest("[data-cztab]"))){ czTab = b.dataset.cztab; renderCZ(); $("#czBody").scrollTop = 0; return; }
-  if((b = e.target.closest("[data-btnc]"))){ cfg.btn = b.dataset.btnc; saveCfg(); applyStatic(); renderCZ(); logA("Button colour changed", cfg.btn); return; }
-  if((b = e.target.closest("#cz [data-skin]"))){ cfg.skin = b.dataset.skin; saveCfg(); applyStatic(); renderCZ(); return; }
-  if((b = e.target.closest("[data-close]"))){ closeAll(); return; }
-  b = e.target.closest("[data-act]"); if(!b) return;
-  var i = +b.dataset.i, a = b.dataset.act, S = cfg.slides, Pm = cfg.promos;
-  var swap = function(arr, x, y){ var tmp = arr[x]; arr[x] = arr[y]; arr[y] = tmp; };
-  if(a === "up") swap(S, i, i - 1);
-  else if(a === "down") swap(S, i, i + 1);
-  else if(a === "del"){ if(S.length <= 1){ toast("Keep at least one slide", "কমপক্ষে একটি স্লাইড রাখুন"); return; } S.splice(i, 1); }
-  else if(a === "addslide"){ S.push({on:true, img:"", bg:"navy", art:["n1"], pill:{bn:"নতুন",en:"New"}, h:{bn:"নতুন স্লাইড",en:"New slide"}, p:{bn:"এখানে আপনার লেখা দিন।",en:"Write your text here."}, btn:{bn:"এখনই কিনুন",en:"Shop Now"}, link:"all"}); }
-  else if(a === "nocover"){ S[i].img = ""; S[i].art = ["b2","b1","n2"]; S[i].h = {bn:"প্রিমিয়াম বোরকা",en:"Premium Burka"}; }
-  else if(a === "pup") swap(Pm, i, i - 1);
-  else if(a === "pdown") swap(Pm, i, i + 1);
-  else if(a === "tadd") cfg.ticker.push({bn:"নতুন ঘোষণা",en:"New announcement"});
-  else if(a === "tdel") cfg.ticker.splice(i, 1);
-  else if(a === "clearvid"){ setPath(b.dataset.path, ""); }
-  else if(a === "clearimg"){ var path = b.dataset.path, def = getPath.call(null, path); var parts = path.split("."); var root = parts[0];
-    if(root === "brand") cfg.brand.logo = "";
-    else if(root === "promos") cfg.promos[+parts[1]].img = DEF.promos[+parts[1]] ? DEF.promos[+parts[1]].img : "b1";
-    else setPath(path, ""); }
-  else if(a === "reset"){ cfg = clone(DEF); saveCfg(); renderAll(); renderCZ(); toast("Demo reset", "রিসেট হয়েছে"); return; }
-  saveCfg(); renderSlides(true); renderPromos(); renderTicker(); applyStatic(); renderCZ();
-});
-$("#openCz").addEventListener("click", function(){ renderCZ(); openPanel($("#cz")); });
-
-// ================= boot =================
 function renderAll(keepSlide){
-  applyStatic(); renderTicker(); renderSlides(keepSlide); renderPromos(); renderCats(); renderTop(); renderBB();
+  applyStatic(); renderTicker(); renderSlides(keepSlide); renderPromos(); renderCats();
   renderTabs(); renderGrids(); renderNav(); renderMenu(); renderChips(); saveCart();
   if($("#cart").classList.contains("on")) renderCart();
   if($("#pm").classList.contains("on")) renderPMInfo();
   if($("#search").classList.contains("on")) runSearch();
   observe();
 }
+// ================= boot =================
 paintIcons();
 renderAll();
 })();

@@ -48,22 +48,6 @@ function saveVideoFile(){ toast("Paste a YouTube or Facebook link instead", "Vid
 function productLink(p){ var d = String((DB.settings.store || {}).domain || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, ""); return (d ? "https://" + d : location.origin) + "/p/" + encodeURIComponent(p.id); }
 function refreshBoot(){ return api("GET", "/api/boot").then(function(b){ BOOT.products = b.products; BOOT.categories = b.categories; BOOT.cfg = b.cfg; BOOT.settings = b.settings; if(!adminMode){ initDB(); renderAll(true); } }).catch(function(){}); }
 
-// ---------- images are resized in the browser, then uploaded ----------
-function readImg(file, maxW, cb){
-  if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)){ toast("Please choose an image file", "PNG / JPG / WebP"); return; }
-  var r = new FileReader();
-  r.onload = function(){ var im = new Image(); im.onload = function(){
-    var s = Math.min(1, maxW / im.width), c = document.createElement("canvas");
-    c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
-    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-    var fmt = typeof imgFormat === "function" ? imgFormat(file.type === "image/png") : (file.type === "image/png" ? "image/png" : "image/jpeg");
-    var data = c.toDataURL(fmt, fmt === "image/png" ? undefined : .86);
-    toast("Uploading…", file.name);
-    api("POST", "/api/admin/media", {data:data}).then(function(res){ cb(res.url); toast("Image uploaded", file.name); }, function(e){ toast("Upload failed", errText(e)); });
-  }; im.onerror = function(){ toast("That image could not be read", "Try another file"); }; im.src = r.result; };
-  r.readAsDataURL(file);
-}
-
 // ---------- checkout: the server decides prices, delivery and stock ----------
 function readCookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
 function placeOrder(){
@@ -75,7 +59,7 @@ function placeOrder(){
   placing = true; var btn = $("#checkout"); btn.disabled = true; var lbl = btn.querySelector("span"), old = lbl ? lbl.textContent : ""; if(lbl) lbl.textContent = t("placing");
   var body = {items:cart.map(function(l){ return {pid:l.id, size:String(l.size), color:l.color, qty:l.qty}; }),
     customer:{name:form.name.trim(), phone:form.phone, wa:form.wa, district:form.district.trim(), area:form.area.trim(), po:String(form.po || "").trim(), addr:form.addr.trim(), note:form.note.trim()},
-    pay:form.pay, trx:form.pay === "cod" ? "" : form.trx.trim(), coupon:coupon || "", lang:L, fbp:readCookie("_fbp"), fbc:readCookie("_fbc"), sid:(typeof sid === "function" ? sid() : "")};
+    pay:form.pay, trx:form.pay === "cod" ? "" : form.trx.trim(), coupon:coupon || "", lang:L, fbp:readCookie("_fbp"), fbc:readCookie("_fbc"), sid:(typeof sid === "function" ? sid() : ""), visit:visitId()};
   api("POST", "/api/orders", body).then(function(res){
     var o = res.order;
     o.customer.wa = form.wa; o.history = [{s:"received", at:o.at}];
@@ -83,7 +67,7 @@ function placeOrder(){
     cart = []; coupon = ""; form.trx = ""; form.note = ""; saveCart();
     try{ localStorage.removeItem("st_cphone"); }catch(x){}
     lastOrder = o; bagView = "done"; placing = false; btn.disabled = false; if(lbl) lbl.textContent = old;
-    renderCart(); renderGrids(); renderTop(); doneExtras(o);
+    renderCart(); renderGrids(); doneExtras(o);
     fbTrack("Purchase", {value:o.total, currency:"BDT", content_type:"product", content_ids:o.items.map(function(x){ return x.pid; }), num_items:o.items.reduce(function(a, x){ return a + x.qty; }, 0)}, o.ref);
   }, function(e){
     placing = false; btn.disabled = false; if(lbl) lbl.textContent = old;
@@ -157,6 +141,7 @@ function fbTrack(name, data, eventID){
   var st; $("#q").addEventListener("input", function(){ clearTimeout(st); var q = $("#q").value.trim(); if(q.length > 1) st = setTimeout(function(){ fbTrack("Search", {search_string:q}); }, 1500); });
 })();
 
+/*#admin*/
 // =====================================================================
 // ADMIN (the panel at /admin)
 // =====================================================================
@@ -434,10 +419,15 @@ document.addEventListener("visibilitychange", function(){ if(!document.hidden) p
     var shake = function(text){ msg.hidden = false; msg.textContent = text; card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); };
     if(!em || !pw){ shake("Enter your email and password."); return; }
     msg.hidden = true; go.classList.add("busy"); go.querySelector(".tx").textContent = "Signing in…";
-    api("POST", "/api/admin/login", {email:em, password:pw}).then(function(){ return loadAdminData(); }).then(function(){
-      go.classList.remove("busy"); go.querySelector(".tx").textContent = "Sign in"; $("#alPass").value = "";
-      A.page = "dashboard"; afterLogin();
-    }, function(err){ go.classList.remove("busy"); go.querySelector(".tx").textContent = "Sign in"; shake(errText(err)); $("#alPass").select(); });
+    // accounts with two-step sign-in are asked for the code from the phone
+    var cf = $("#alCode"), code = cf ? cf.value.trim() : "";
+    if(cf && !cf.closest(".lf").hidden && !code){ go.classList.remove("busy"); go.querySelector(".tx").textContent = "Sign in"; shake("Enter the code from your authenticator app."); cf.focus(); return; }
+    api("POST", "/api/admin/login", {email:em, password:pw, code:code}).then(function(){ return loadAdminData(); }).then(function(){
+      go.classList.remove("busy"); go.querySelector(".tx").textContent = "Sign in"; $("#alPass").value = ""; if(cf) cf.value = "";
+      A.page = "dashboard"; afterLogin(); setTimeout(fillSizes, 6000);
+    }, function(err){ go.classList.remove("busy"); go.querySelector(".tx").textContent = "Sign in"; 
+      if(err.code === "need_code" || err.code === "bad_code"){ cf.closest(".lf").hidden = false; cf.value = ""; cf.focus(); if(err.code === "need_code") return; shake(errText(err)); return; }
+      shake(errText(err)); $("#alPass").select(); });
   });
   nf.addEventListener("input", function(){ $("#alMsg").hidden = true; });
 })();
@@ -448,10 +438,11 @@ function afterLogin(){
   showView(true);
   checkPush().then(function(){ if(A.page === "notifications") aRender(); });
   clearInterval(pollTimer); pollTimer = setInterval(poll, 25000);
-  var m = /^#order=(ST-[A-Z0-9]{6})$/.exec(location.hash);
+  var m = /^#order=([A-Z]{2,3}-[A-Z0-9]{6})$/.exec(location.hash);
   if(m && canDo("orders", false)){ aGo("orders"); aOrder(m[1]); try{ history.replaceState(null, "", "/admin"); }catch(x){} }
   if(DB.me && DB.me.mustChange) setTimeout(function(){ pwDrawer(true); }, 300);
 }
+/*#end*/
 function bnNum(n){ return Number(n || 0).toLocaleString("en-IN").replace(/[0-9]/g, function(d){ return "০১২৩৪৫৬৭৮৯"[d]; }); }
 function liveText(){
   var free = (cfg.delivery || {}).free || 2000;
@@ -460,18 +451,4 @@ function liveText(){
   var S = DB.settings || {}, pay = S.pay || {};
   document.documentElement.classList.toggle("no-phone", !String((S.store || {}).phone || "").replace(/\D/g, ""));
   [["bk","bkash"],["ng","nagad"],["rk","rocket"]].forEach(function(x){ $$(".pays ." + x[0]).forEach(function(el){ el.hidden = !(pay[x[1]] && pay[x[1]].on); }); });
-}
-function prodBoot(){
-  paintIcons();
-  liveText();
-  var title0 = document.title;
-  renderAll();
-  if(ROUTE.kind === "product" || ROUTE.kind === "category") document.title = title0;
-  fbInit();
-  if(ROUTE.kind === "product" && ROUTE.id && BY[ROUTE.id] && BY[ROUTE.id].status === "active") setTimeout(function(){ openPM(ROUTE.id); }, 350);
-  if(ROUTE.kind === "category" && ROUTE.id && CAT[ROUTE.id]) setTimeout(function(){ setTab(ROUTE.id); var s = $("#new"); if(s) s.scrollIntoView({behavior:"smooth"}); }, 350);
-  if(adminMode){
-    showView(true);
-    api("GET", "/api/admin/me").then(function(){ return loadAdminData(); }).then(function(){ afterLogin(); }, function(){ /* not signed in: the login form is showing */ });
-  }
 }

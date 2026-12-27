@@ -1,6 +1,6 @@
 import { viewTotals } from "./extras";
 import { sql, asJson } from "./db";
-import { DEFAULT_CATEGORIES, DEFAULT_CFG, DEFAULT_SETTINGS, DEMO_PRODUCTS } from "./seed-data";
+import { DEFAULT_CATEGORIES, DEFAULT_CFG, DEFAULT_SETTINGS, DEMO_PRODUCTS, HOME } from "./seed-data";
 import { HttpError, decrypt, encrypt, env } from "./util";
 import { settingsSchema, type ProductDoc, type Settings } from "./validate";
 
@@ -30,7 +30,36 @@ export async function setKV(key: string, value: unknown): Promise<void> {
               on conflict (key) do update set value = excluded.value, updated_at = now()`;
 }
 
-export const getCfg = () => getKV<Record<string, any>>("cfg", structuredClone(DEFAULT_CFG));
+const OLD_SHOP = /burqa|burka|abaya|hijab|khimar|modest|বোরকা|বোরখা|আবায়া|আবায়া|হিজাব|খিমার|শালীন|মডেস্ট/i;
+/** Content saved before the children's homepage existed gets the new sections once; everything the shop typed itself is kept. */
+export function upgradeCfg(cfg: Record<string, any>): Record<string, any> {
+  if (!cfg.home || typeof cfg.home !== "object") {
+    cfg.home = structuredClone(HOME.home);
+    cfg.skin = "kids";
+    const slides = Array.isArray(cfg.slides) ? cfg.slides : [];
+    if (!slides.some((s: any) => s && s.kind === "offer")) cfg.slides = [structuredClone(HOME.offer), ...slides];
+    for (const k of ["about", "size"] as const) {
+      const pg = cfg.pages && cfg.pages[k];
+      if (pg && pg.body && OLD_SHOP.test(`${pg.body.bn} ${pg.body.en}`)) pg.body = { ...HOME.pages[k] };
+    }
+    // announcement lines that still talk about the first shop's clothes
+    if (Array.isArray(cfg.ticker)) cfg.ticker = cfg.ticker.filter((x: any) => !OLD_SHOP.test(`${x?.bn} ${x?.en}`));
+    if (!cfg.ticker?.length) cfg.ticker = structuredClone(HOME.cfg.ticker);
+  }
+  const have = new Set((cfg.home.sections || []).map((s: any) => s.type));
+  const missing = HOME.home.sections.filter((s) => !have.has(s.type) && !(cfg.home.gone || []).includes(s.type));
+  if (missing.length) cfg.home.sections = [...(cfg.home.sections || []), ...structuredClone(missing)];
+  for (const k of ["theme", "ages", "search"] as const) if (!cfg.home[k]) cfg.home[k] = structuredClone(HOME.home[k]);
+  return cfg;
+}
+export const getCfg = async () => upgradeCfg(await getKV<Record<string, any>>("cfg", structuredClone(DEFAULT_CFG)));
+
+/** Keeps the version that is about to be replaced: at most one a minute, and the last 30 in all. */
+export async function keepCfgHistory(who: string): Promise<void> {
+  const [recent] = await sql()`select 1 from cfg_history where at > now() - interval '1 minute' and who = ${who} limit 1`;
+  if (!recent) await sql()`insert into cfg_history (who, value) values (${who}, ${sql().json((await getCfg()) as any)})`;
+  await sql()`delete from cfg_history where id not in (select id from cfg_history order by id desc limit 30)`;
+}
 export const getCategories = () => getKV<any[]>("categories", structuredClone(DEFAULT_CATEGORIES));
 export async function getSettings(): Promise<Settings> {
   const raw = await getKV<Record<string, unknown>>("settings", structuredClone(DEFAULT_SETTINGS));
@@ -112,6 +141,7 @@ export function ensureSeed(): Promise<void> {
 export async function publicBoot() {
   const [cfg, categories, products, s] = await Promise.all([getCfg(), getCategories(), loadProducts({ activeOnly: true }), getSettings()]);
   return {
+    at: Date.now(),
     cfg,
     categories,
     products: products.map(publicProduct),

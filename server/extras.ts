@@ -7,7 +7,7 @@ import { brandIconRefs, ORIG_BRAND } from "./shell";
 import { HttpError, clientIp, escHtml, json, normPhone, randomToken, readJson, sha256 } from "./util";
 import { z } from "zod";
 
-const BOT = /bot|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|telegram|preview|headless|lighthouse|pingdom|curl|wget|python|httpclient/i;
+export const BOT = /bot|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|telegram|preview|headless|lighthouse|pingdom|curl|wget|python|httpclient/i;
 const bdDay = () => new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------- views
