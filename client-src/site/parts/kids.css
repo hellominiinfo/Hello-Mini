@@ -436,3 +436,7 @@ body:not(.is-admin) .vplay{background:#fff;box-shadow:0 14px 30px -14px rgba(0,0
 body:not(.is-admin) #tickerBar:not([hidden]){min-height:34px}
 #secs:not(.on) > *{display:none !important}
 #secs:not(.on){min-height:200vh}
+/* Opening the bag or a window sets overflow:hidden on body. The page itself scrolls on html, so that would only turn body
+   into a second scroll box and let the pinned clothesline slip away, leaving an empty area. Hold the page still on html instead. */
+body[style*="overflow: hidden"]{overflow:clip visible !important}
+html:has(> body[style*="overflow: hidden"]){overflow:hidden;scrollbar-gutter:stable}
