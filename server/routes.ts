@@ -4,14 +4,16 @@ import { audit, can, checkSameOrigin, destroySession, getAdmin, hashPassword, lo
 import { allowedNext, changeStatus, createOrder, patchOrder, publicOrderView, trackOrder, type OrderDoc } from "./orders";
 import { announceOrder, getVapid, pushToAdmins, telegram } from "./notify";
 import { capiPurchase, catalogFeed } from "./meta";
-import { saveImage, serveImage } from "./media";
+import { mediaTodo, saveImage, saveSizes, serveImage } from "./media";
+import { collect, insightVisit, insights, markOrdered } from "./insights";
+import { endSessions, securityInfo, twofaConfirm, twofaOff, twofaStart } from "./twofactor";
 import { adminCartOptout, adminCartReminded, adminCarts, adminManifest, brandIcon, convertCarts, getCart, recordView, saveCart, viewTotals } from "./extras";
-import { renderPage, securityHeaders } from "./shell";
-import { ensureSeed, getCategories, getCfg, getSecrets, getSettings, kvVersion, loadProducts, publicBoot, publicProduct, setKV, setKVChecked, setSecrets } from "./store";
+import { renderPage, robots, securityHeaders, sitemap } from "./shell";
+import { ensureSeed, getCategories, keepCfgHistory, getCfg, getSecrets, getSettings, kvVersion, loadProducts, publicBoot, publicProduct, setKV, setKVChecked, setSecrets, notify, upgradeCfg } from "./store";
 import {
   categoriesSchema, checkCfg, couponSchema, orderInputSchema, orderPatchSchema, passwordSchema, productSchema, ROLES, settingsSchema, statusChangeSchema, type CouponDoc,
 } from "./validate";
-import { HttpError, clientIp, json, randomId, randomToken, readJson } from "./util";
+import { HttpError, clientGeo, clientIp, json, randomId, randomToken, readJson } from "./util";
 
 type Ctx = { req: Request; url: URL; params: string[] };
 type Handler = (c: Ctx) => Promise<Response>;
@@ -34,7 +36,9 @@ on("GET", "/", async ({ req }) => { await ensureSeed(); return renderPage(req, {
 on("GET", "/p/([A-Za-z0-9_-]{1,40})", async ({ req, params }) => { await ensureSeed(); return renderPage(req, { kind: "product", id: params[0] }); });
 on("GET", "/c/([a-z0-9-]{1,30})", async ({ req, params }) => { await ensureSeed(); return renderPage(req, { kind: "category", id: params[0] }); });
 on("GET", "/admin", async ({ req }) => { await ensureSeed(); return renderPage(req, { kind: "admin" }); });
-on("GET", "/m/([A-Za-z0-9]{8,40})", async ({ params }) => serveImage(params[0]));
+on("GET", "/m/([A-Za-z0-9]{8,40})", async ({ params, url }) => serveImage(params[0], Number(url.searchParams.get("w")) || 0));
+on("GET", "/sitemap\\.xml", async ({ req }) => sitemap(req));
+on("GET", "/robots\\.txt", async ({ req }) => robots(req));
 on("GET", "/admin\\.webmanifest", async () => adminManifest());
 on("GET", "/brand/icon\\.svg", async () => brandIcon());
 on("GET", "/feeds/meta-catalog\\.xml", async ({ req }) => new Response(await catalogFeed(req), {
@@ -50,11 +54,15 @@ on("POST", "/api/orders", async ({ req }) => {
   const input = orderInputSchema.parse(await readJson(req, 32 * 1024));
   const order = await createOrder(req, input);
   try { await convertCarts(order.customer.phone, input.sid || "", order.ref); } catch (e) { console.warn("cart convert", e); }
+  try { await markOrdered(input.visit || "", order.ref, order.total); } catch (e) { console.warn("visit", e); }
   // tell the admins and Meta; never block the customer for long
   await Promise.allSettled([announceOrder(req, order), capiPurchase(req, order, { fbp: input.fbp, fbc: input.fbc })]);
   return json({ order: publicOrderView(order) }, 201);
 });
 
+on("POST", "/api/t", async ({ req }) => collect(req));
+on("GET", "/api/admin/insights", async ({ req, url }) => insights(req, url));
+on("GET", "/api/admin/insights/([a-z0-9]{12,40})", async ({ req, params }) => insightVisit(req, params[0]));
 on("POST", "/api/view", async ({ req }) => recordView(req));
 on("POST", "/api/cart", async ({ req }) => saveCart(req));
 on("GET", "/api/cart/([a-z0-9]{8,40})", async ({ params }) => getCart(params[0]));
@@ -92,8 +100,13 @@ const meOf = (a: AdminRow) => ({ id: a.id, name: a.name, email: a.email, role: a
 
 on("POST", "/api/admin/login", async ({ req }) => {
   checkSameOrigin(req);
-  const b = z.object({ email: z.string().max(200), password: z.string().max(200) }).parse(await readJson(req, 2048));
-  const { admin, cookie } = await login(req, b.email, b.password);
+  const b = z.object({ email: z.string().max(200), password: z.string().max(200), code: z.string().max(20).optional().default("") }).parse(await readJson(req, 2048));
+  const { admin, cookie, newDevice } = await login(req, b.email, b.password, b.code);
+  if (newDevice) {
+    const where = `${admin.name} · ${clientGeo(req).city || clientGeo(req).country || clientIp(req)}`;
+    await notify("system", "Sign-in from a new device", `${where}. If this was not you, change the password now.`);
+    await Promise.allSettled([telegram(`⚠️ New device signed in to the admin panel: ${where}`)]);
+  }
   return json({ me: meOf(admin) }, 200, { "set-cookie": cookie });
 });
 on("POST", "/api/admin/logout", async ({ req }) => {
@@ -102,6 +115,22 @@ on("POST", "/api/admin/logout", async ({ req }) => {
   const cookie = await destroySession(req);
   if (a) await audit(a.name, "Signed out", "");
   return json({ ok: true }, 200, { "set-cookie": cookie });
+});
+on("GET", "/api/admin/security", async ({ req }) => securityInfo(req));
+on("POST", "/api/admin/security/signout", async ({ req }) => endSessions(req));
+on("POST", "/api/admin/security/2fa/start", async ({ req }) => twofaStart(req));
+on("POST", "/api/admin/security/2fa/confirm", async ({ req }) => twofaConfirm(req));
+on("POST", "/api/admin/security/2fa/off", async ({ req }) => twofaOff(req));
+/** One file with everything the owner would need to start again. No passwords and no saved keys are in it. */
+on("GET", "/api/admin/backup", async ({ req }) => {
+  const a = await requireAdmin(req, "users", "edit");
+  await rateLimit(`backup:${a.id}`, 10, 60 * 60);
+  const db = sql();
+  const [cfg, categories, settings, products, orders, coupons, subscribers] = await Promise.all([getCfg(), getCategories(), getSettings(), loadProducts(),
+    db<{ doc: unknown }[]>`select doc from orders order by created_at`, db`select doc, uses from coupons`, db`select email, lang from subscribers`]);
+  await audit(a.name, "Backup downloaded", "");
+  const day = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
+  return json({ made: new Date().toISOString(), cfg, categories, settings, products, orders: orders.map((o) => o.doc), coupons, subscribers }, 200, { "content-disposition": `attachment; filename="shop-backup-${day}.json"` });
 });
 on("GET", "/api/admin/me", async ({ req }) => {
   const a = await getAdmin(req);
@@ -177,9 +206,21 @@ on("PUT", "/api/admin/cfg", async ({ req }) => {
   const cfg = checkCfg(body.cfg);
   // delivery prices are a settings matter
   if (!can(a.role, "settings", "edit")) cfg.delivery = (await getCfg()).delivery;
+  await keepCfgHistory(a.name);
   const version = await setKVChecked("cfg", cfg, typeof body.version === "number" ? body.version : undefined);
   await audit(a.name, "Website content updated", "");
   return json({ cfg, version });
+});
+on("GET", "/api/admin/cfg/history", async ({ req }) => {
+  await requireAdmin(req, "site", "edit");
+  const rows = await sql()<{ id: string; at: Date; who: string }[]>`select id::text, at, who from cfg_history order by id desc`;
+  return json({ history: rows.map((h) => ({ ...h, at: h.at.getTime() })) });
+});
+on("GET", "/api/admin/cfg/history/(\\d{1,15})", async ({ req, params }) => {
+  await requireAdmin(req, "site", "edit");
+  const [h] = await sql()<{ value: Record<string, any> }[]>`select value from cfg_history where id = ${params[0]}`;
+  if (!h) throw new HttpError(404, "That version is no longer kept.", "not_found");
+  return json({ cfg: upgradeCfg(h.value) });
 });
 on("PUT", "/api/admin/delivery", async ({ req }) => {
   const a = await requireAdmin(req, "settings", "edit");
@@ -332,14 +373,14 @@ on("POST", "/api/admin/stock", async ({ req }) => {
 });
 
 // ---------- orders ----------
-on("POST", "/api/admin/orders/(ST-[A-Z0-9]{6})/status", async ({ req, params }) => {
+on("POST", "/api/admin/orders/([A-Z]{2,3}-[A-Z0-9]{6})/status", async ({ req, params }) => {
   const a = await requireAdmin(req, "orders", "edit");
   const b = statusChangeSchema.parse(await readJson(req, 2048));
   const { order, touched } = await changeStatus(a, params[0], b.status, b.note);
   const all = touched.length ? await loadProducts({ withVersion: true }) : [];
   return json({ order, products: all.filter((p) => touched.includes(p.id)), next: allowedNext(order.status) });
 });
-on("PATCH", "/api/admin/orders/(ST-[A-Z0-9]{6})", async ({ req, params }) => {
+on("PATCH", "/api/admin/orders/([A-Z]{2,3}-[A-Z0-9]{6})", async ({ req, params }) => {
   const a = await requireAdmin(req, "orders", "edit");
   const order = await patchOrder(a, params[0], orderPatchSchema.parse(await readJson(req, 8 * 1024)));
   return json({ order });
@@ -444,8 +485,18 @@ on("POST", "/api/admin/media", async ({ req }) => {
   const a = await requireAdmin(req);
   if (!can(a.role, "products", "edit") && !can(a.role, "site", "edit")) throw new HttpError(403, "Your role cannot upload images.", "forbidden");
   await rateLimit(`upload:${a.id}`, 120, 60 * 60);
-  const body = await readJson(req, 3_600_000) as { data?: string };
-  return json({ url: await saveImage(body.data, a.name) }, 201);
+  const body = await readJson(req, 4_800_000) as { data?: string; sizes?: unknown };
+  const url = await saveImage(body.data, a.name);
+  if (body.sizes) await saveSizes(url.slice(3), body.sizes);
+  return json({ url }, 201);
+});
+// pictures uploaded before small copies existed: the admin's browser makes them in the background
+on("GET", "/api/admin/media/todo", async ({ req }) => { const a = await requireAdmin(req); return json({ ids: can(a.role, "products", "edit") || can(a.role, "site", "edit") ? await mediaTodo() : [] }); });
+on("POST", "/api/admin/media/([A-Za-z0-9]{8,40})/sizes", async ({ req, params }) => {
+  const a = await requireAdmin(req);
+  if (!can(a.role, "products", "edit") && !can(a.role, "site", "edit")) throw new HttpError(403, "Your role cannot upload images.", "forbidden");
+  await saveSizes(params[0], (await readJson(req, 3_000_000) as { sizes?: unknown }).sizes);
+  return json({ ok: true });
 });
 
 export { securityHeaders };

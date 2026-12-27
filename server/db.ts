@@ -180,6 +180,77 @@ create index if not exists carts_sid on carts (sid);
 create index if not exists carts_updated on carts (updated_at);
 `,
   },
+  {
+    id: 3,
+    sql: `
+-- visitor tracking: one row per visit, one row per thing the visitor did. No name, phone or IP address is kept here.
+create table if not exists visits (
+  id text primary key,
+  vid text not null,
+  started_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  is_new boolean not null default false,
+  src text not null default 'direct',
+  medium text not null default '',
+  campaign text not null default '',
+  ref_host text not null default '',
+  in_app boolean not null default false,
+  country text not null default '',
+  region text not null default '',
+  city text not null default '',
+  device text not null default '',
+  os text not null default '',
+  browser text not null default '',
+  lang text not null default '',
+  landing text not null default '/',
+  step smallint not null default 1,
+  dur int not null default 0,
+  n_events int not null default 0,
+  last_ev text not null default '',
+  last_val text not null default '',
+  last_field text not null default '',
+  last_err text not null default '',
+  last_sec text not null default '',
+  last_pid text not null default '',
+  order_ref text not null default '',
+  value int not null default 0
+);
+create index if not exists visits_started on visits (started_at desc);
+create index if not exists visits_vid on visits (vid);
+create index if not exists visits_last on visits (last_at desc);
+create table if not exists visit_events (
+  id bigserial primary key,
+  visit_id text not null references visits(id) on delete cascade,
+  at timestamptz not null default now(),
+  ev text not null,
+  pid text not null default '',
+  val text not null default ''
+);
+create index if not exists visit_events_visit on visit_events (visit_id, id);
+create index if not exists visit_events_at on visit_events (at desc, ev);
+-- smaller copies of uploaded pictures, so phones do not download the big one
+create table if not exists media_sizes (
+  media_id text not null references media(id) on delete cascade,
+  w int not null,
+  mime text not null,
+  bytes bytea not null,
+  primary key (media_id, w)
+);
+-- earlier versions of the homepage, so a mistake can be undone
+create table if not exists cfg_history (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  who text not null,
+  value jsonb not null
+);
+-- two-step sign-in
+alter table admins add column if not exists totp text;
+alter table admins add column if not exists totp_pending text;
+alter table admins add column if not exists totp_step bigint not null default 0;
+alter table admins add column if not exists recovery jsonb not null default '[]';
+alter table sessions add column if not exists seen_at timestamptz not null default now();
+`,
+  },
 ];
 
 let migrated: Promise<void> | null = null;

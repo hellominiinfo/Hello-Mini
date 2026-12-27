@@ -1,24 +1,27 @@
 /** Builds the HTML page: the approved design, plus per-page title/preview tags for Facebook & WhatsApp shares. */
-import { BODY, ASSET_VER } from "./generated/shell";
+import { ADMIN_BODY, ADMIN_VER, SHOP_BODY, SHOP_VER } from "./generated/shell";
+import { pageCache } from "./cache";
 import { publicBoot } from "./store";
 import { escHtml, siteOrigin } from "./util";
 
 export function securityHeaders(req: Request): Record<string, string> {
-  const https = new URL(req.url).protocol === "https:";
+  const u = new URL(req.url), https = u.protocol === "https:";
+  // the admin panel is never shown inside another page; the shop may be shown only inside this shop's own admin preview
+  const shop = !/^\/(admin|api)(\/|$)/.test(u.pathname);
   const csp = [
     "default-src 'self'",
-    "script-src 'self' https://connect.facebook.net",
+    shop ? "script-src 'self' https://connect.facebook.net" : "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
-    "connect-src 'self' https://www.facebook.com https://connect.facebook.net",
-    "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://www.facebook.com",
+    shop ? "connect-src 'self' https://www.facebook.com https://connect.facebook.net" : "connect-src 'self'",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.facebook.com",
     "worker-src 'self'",
     "manifest-src 'self'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    shop ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
     "object-src 'none'",
     ...(https ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
@@ -26,11 +29,16 @@ export function securityHeaders(req: Request): Record<string, string> {
     "content-security-policy": csp,
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "x-frame-options": "DENY",
-    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "x-frame-options": shop ? "SAMEORIGIN" : "DENY",
+    "cross-origin-opener-policy": shop ? "same-origin-allow-popups" : "same-origin",
+    "x-permitted-cross-domain-policies": "none",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), display-capture=()",
     ...(https ? { "strict-transport-security": "max-age=63072000; includeSubDomains" } : {}),
   };
 }
+
+/** Category addresses use the English name (/c/party-dresses), so the inner ID never shows. Old /c/<id> links keep working. */
+export const catSlug = (c: any): string => String(c.en || "").toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || c.id;
 
 /** JSON inside <script> must never contain "</script>" or "<!--". */
 const safeJson = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
@@ -52,6 +60,29 @@ export function brandIconRefs(site: any, brand: string): { favicon: string; touc
   return { favicon, touch };
 }
 
+/** The shop's own colours (Admin → Homepage → Colours), already in the first bytes of the page so nothing changes colour while loading. */
+function themeVars(cfg: any): string {
+  const t = cfg.home?.theme || {}, map: Record<string, string> = { ink: "--kink", acc: "--kacc", air: "--kair", sand: "--ksand", cream: "--kcream", photo: "--kph", brass: "--kbrass", bar: "--kbar" };
+  return Object.entries(map).filter(([k]) => /^#[0-9a-fA-F]{6}$/.test(t[k] || "")).map(([k, v]) => `${v}:${t[k]}`).join(";");
+}
+/** The first slide's picture starts downloading before the script does. */
+function heroPreload(cfg: any): string {
+  const s = (cfg.slides || []).find((x: any) => x && x.on);
+  const ref = s && (s.kind === "offer" ? s.bgimg : s.img), up = (v: string) => /^\/m\/[A-Za-z0-9]+$/.test(v || "");
+  if (!up(ref)) return "";
+  const link = (u: string, w: number, media: string) => `<link rel="preload" as="image" href="${u}?w=${w}" media="${media}" fetchpriority="high">\n`;
+  return link(up(s.imgM) ? s.imgM : ref, 960, "(max-width:760px)") + link(ref, 1600, "(min-width:761px)");
+}
+
+export async function sitemap(req: Request): Promise<Response> {
+  const o = siteOrigin(req), boot = await publicBoot();
+  const urls = ["/", ...boot.categories.filter((c: any) => c.on !== false && boot.products.some((p) => p.cat === c.id)).map((c: any) => "/c/" + encodeURIComponent(catSlug(c))), ...boot.products.map((p) => "/p/" + encodeURIComponent(p.id))];
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${escHtml(o + u)}</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=0, s-maxage=3600" } });
+}
+export function robots(req: Request): Response {
+  return new Response(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${siteOrigin(req)}/sitemap.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=0, s-maxage=3600" } });
+}
+
 export async function renderPage(req: Request, route: { kind: "home" | "product" | "category" | "admin" | "page"; id?: string }): Promise<Response> {
   const origin = siteOrigin(req);
   const boot = await publicBoot();
@@ -59,8 +90,8 @@ export async function renderPage(req: Request, route: { kind: "home" | "product"
   const site: any = (boot.settings as any).site || {};
   const B = site.brand || {}, lang: "bn" | "en" = B.lang === "en" ? "en" : "bn", orig = brand === ORIG_BRAND;
   const fill = (s: string) => String(s || "").replace(/\{brand\}/g, () => brand);
-  let title = fill(B.title && B.title[lang]) || (lang === "bn" ? `${brand} — প্রিমিয়াম মডেস্ট ফ্যাশন` : `${brand} — Premium modest fashion in Bangladesh`);
-  let desc = fill(B.desc && B.desc[lang]) || `${brand}: burqa, abaya, hijab, three piece, kurti and festive wear. Cash on delivery all over Bangladesh.`;
+  let title = fill(B.title && B.title[lang]) || (lang === "bn" ? `${brand} | বাচ্চাদের জামা, জুতো ও খেলনা` : `${brand} | Kids' clothes, shoes and toys`);
+  let desc = fill(B.desc && B.desc[lang]) || (lang === "bn" ? `${brand}: বাচ্চাদের জামা, জুতো, খেলনা আর বেবি কেয়ার। সারা বাংলাদেশে ক্যাশ অন ডেলিভারি।` : `${brand}: kids' clothes, shoes, toys and baby care. Cash on delivery all over Bangladesh.`);
   let image = imgUrl(origin, B.shareImg || undefined, orig);
   let wide = !!B.shareImg;
   let ld = "";
@@ -82,16 +113,22 @@ export async function renderPage(req: Request, route: { kind: "home" | "product"
         offers: { "@type": "Offer", priceCurrency: "BDT", price: String(price), availability: stock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: origin + path } })}</script>`;
     } else status = 404;
   } else if (route.kind === "category" && route.id) {
-    const c = boot.categories.find((x: any) => x.id === route.id);
-    if (c) { title = `${c.en} · ${c.bn} — ${brand}`; path = `/c/${encodeURIComponent(c.id)}`; } else status = 404;
+    const c = boot.categories.find((x: any) => catSlug(x) === route.id || x.id === route.id);
+    if (c) { route.id = c.id; title = `${c.en} · ${c.bn} — ${brand}`; path = `/c/${encodeURIComponent(catSlug(c))}`; } else status = 404;
   } else if (route.kind === "admin") {
     title = `${brand} Admin`;
     path = "/admin";
   }
   const icons = brandIconRefs(site, brand);
-  const theme = /^#[0-9a-fA-F]{6}$/.test(B.theme || "") ? B.theme : "#0D2B26";
+  const theme = route.kind !== "admin" && boot.cfg.home?.theme?.bar ? boot.cfg.home.theme.bar : /^#[0-9a-fA-F]{6}$/.test(B.theme || "") ? B.theme : "#3A2A22";
   const appShort = String(B.appShort || "").trim() || brand;
 
+  const admin = route.kind === "admin";
+  const assets = admin ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Outfit:wght@400;500;600;700;800&family=Anek+Bangla:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/admin.css?v=${ADMIN_VER}">` : `<link rel="preload" href="/assets/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+${lang === "bn" ? `<link rel="preload" href="/assets/fonts/anek.woff2" as="font" type="font/woff2" crossorigin>\n` : ""}${route.kind === "home" ? heroPreload(boot.cfg) : ""}<link rel="stylesheet" href="/assets/shop.css?v=${SHOP_VER}">
+<style>:root{${themeVars(boot.cfg)}}</style>`;
   const head = `<!doctype html>
 <html lang="${lang}" translate="no">
 <head>
@@ -118,22 +155,19 @@ ${wide ? `<meta property="og:image:width" content="1200">
 <link rel="icon" href="${escHtml(icons.favicon)}">
 <link rel="apple-touch-icon" href="${escHtml(icons.touch)}">
 ${ld}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Outfit:wght@400;500;600;700;800&family=Anek+Bangla:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/assets/app.css?v=${ASSET_VER}">
+${assets}
 <script id="boot" type="application/json">${safeJson({ ...boot, route })}</script>
-<script src="/assets/app.js?v=${ASSET_VER}" defer></script>
+<script src="/assets/${admin ? "admin" : "shop"}.js?v=${admin ? ADMIN_VER : SHOP_VER}" defer></script>
 </head>
 <body>
 `;
-  const html = head + BODY + "\n</body>\n</html>\n";
+  const html = head + (admin ? ADMIN_BODY : boot.cfg.tickerOn === false ? SHOP_BODY.replace('id="tickerBar"', 'id="tickerBar" hidden') : SHOP_BODY) + "\n</body>\n</html>\n";
   return new Response(html, {
     status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       // public pages are cached for a short time at the edge; admin never
-      "cache-control": route.kind === "admin" ? "no-store" : "public, max-age=0, s-maxage=20, stale-while-revalidate=60",
+      ...(admin ? { "cache-control": "no-store", "x-robots-tag": "noindex" } : status === 200 ? pageCache : { "cache-control": "public, max-age=0, s-maxage=20" }),
       ...securityHeaders(req),
     },
   });

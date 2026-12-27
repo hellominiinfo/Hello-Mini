@@ -1,0 +1,622 @@
+{
+ "home": {
+  "v": 1,
+  "theme": {
+   "ink": "#3A2A22",
+   "acc": "#96574D",
+   "air": "#E3EAEC",
+   "sand": "#F3ECE4",
+   "cream": "#FBF8F3",
+   "photo": "#F3F1EE",
+   "brass": "#A8834F",
+   "bar": "#2F211C"
+  },
+  "head": "over",
+  "dress": true,
+  "wordmark": true,
+  "ages": [
+   {
+    "id": "0-12M",
+    "bn": "০–১২ মাস",
+    "en": "0–12 months",
+    "big": {
+     "bn": "০–১২",
+     "en": "0–12"
+    },
+    "u": {
+     "bn": "মাস",
+     "en": "months"
+    },
+    "h": 80,
+    "c": 0
+   },
+   {
+    "id": "1-2Y",
+    "bn": "১–২ বছর",
+    "en": "1–2 years",
+    "big": {
+     "bn": "১–২",
+     "en": "1–2"
+    },
+    "u": {
+     "bn": "বছর",
+     "en": "years"
+    },
+    "h": 92,
+    "c": 52
+   },
+   {
+    "id": "2-3Y",
+    "bn": "২–৩ বছর",
+    "en": "2–3 years",
+    "big": {
+     "bn": "২–৩",
+     "en": "2–3"
+    },
+    "u": {
+     "bn": "বছর",
+     "en": "years"
+    },
+    "h": 98,
+    "c": 54
+   },
+   {
+    "id": "4-5Y",
+    "bn": "৪–৫ বছর",
+    "en": "4–5 years",
+    "big": {
+     "bn": "৪–৫",
+     "en": "4–5"
+    },
+    "u": {
+     "bn": "বছর",
+     "en": "years"
+    },
+    "h": 110,
+    "c": 58
+   },
+   {
+    "id": "6-7Y",
+    "bn": "৬–৭ বছর",
+    "en": "6–7 years",
+    "big": {
+     "bn": "৬–৭",
+     "en": "6–7"
+    },
+    "u": {
+     "bn": "বছর",
+     "en": "years"
+    },
+    "h": 122,
+    "c": 62
+   },
+   {
+    "id": "8-10Y",
+    "bn": "৮–১০ বছর",
+    "en": "8–10 years",
+    "big": {
+     "bn": "৮–১০",
+     "en": "8–10"
+    },
+    "u": {
+     "bn": "বছর",
+     "en": "years"
+    },
+    "h": 140,
+    "c": 70
+   }
+  ],
+  "sections": [
+   {
+    "id": "age",
+    "type": "ages",
+    "on": true,
+    "h": {
+     "bn": "বয়স অনুযায়ী কিনুন",
+     "en": "Shop by age"
+    },
+    "p": {
+     "bn": "বয়সে চাপ দিন, সেই মাপের সবকিছু দেখুন",
+     "en": "Tap an age to see everything in that size"
+    }
+   },
+   {
+    "id": "line",
+    "type": "line",
+    "on": true,
+    "h": {
+     "bn": "দড়িতে নতুন জামা",
+     "en": "Fresh on the line"
+    },
+    "p": {
+     "bn": "ছোট্ট মনিদের জন্য যা যা নতুন এসেছে",
+     "en": "New pieces for babies, toddlers and kids"
+    },
+    "tag": {
+     "bn": "নতুন এসেছে",
+     "en": "New arrivals"
+    },
+    "btn": {
+     "bn": "সব দেখুন",
+     "en": "See everything"
+    },
+    "link": "all",
+    "src": {
+     "mode": "new",
+     "cat": "",
+     "ids": [],
+     "max": 12
+    }
+   },
+   {
+    "id": "rail",
+    "type": "rail",
+    "on": true,
+    "h": {
+     "bn": "সবার পছন্দ",
+     "en": "Favourites"
+    },
+    "p": {
+     "bn": "প্রতিদিনের কাপড়",
+     "en": "Everyday wear"
+    },
+    "src": {
+     "mode": "top",
+     "cat": "",
+     "ids": [],
+     "max": 9
+    }
+   },
+   {
+    "id": "categories",
+    "type": "cats",
+    "on": true,
+    "h": {
+     "bn": "ক্যাটাগরি",
+     "en": "Categories"
+    },
+    "p": {
+     "bn": "",
+     "en": ""
+    }
+   },
+   {
+    "id": "new",
+    "type": "grid",
+    "on": true,
+    "h": {
+     "bn": "সব পোশাক ও খেলনা",
+     "en": "All clothes and toys"
+    },
+    "p": {
+     "bn": "",
+     "en": ""
+    },
+    "max": 12
+   },
+   {
+    "id": "promos",
+    "type": "promos",
+    "on": false,
+    "h": {
+     "bn": "",
+     "en": ""
+    },
+    "p": {
+     "bn": "",
+     "en": ""
+    }
+   },
+   {
+    "id": "close",
+    "type": "close",
+    "on": true,
+    "h": {
+     "bn": "কাছ থেকে দেখুন",
+     "en": "A closer look"
+    },
+    "p": {
+     "bn": "কেনার আগে কাপড় আর কাজ ভালো করে দেখে নিন। মাঝের হাতলটা ডানে-বামে টানুন।",
+     "en": "See the fabric and the detail before you buy. Drag the handle left or right."
+    },
+    "btn": {
+     "bn": "এই পণ্যটা দেখুন",
+     "en": "See this product"
+    },
+    "pid": "",
+    "img": "",
+    "imgA": "",
+    "imgB": ""
+   },
+   {
+    "id": "look",
+    "type": "look",
+    "on": true,
+    "h": {
+     "bn": "একসাথে সাজান",
+     "en": "Shop the look"
+    },
+    "p": {
+     "bn": "প্লাস চিহ্নে চাপ দিন, পণ্যটা খুলে যাবে",
+     "en": "Tap a plus sign to open that piece"
+    },
+    "looks": []
+   },
+   {
+    "id": "fit",
+    "type": "fit",
+    "on": true,
+    "h": {
+     "bn": "কোন সাইজ লাগবে?",
+     "en": "Which size fits?"
+    },
+    "p": {
+     "bn": "বাচ্চার উচ্চতা দিন, সাইজ বলে দিচ্ছি।",
+     "en": "Set your child's height and we will tell you the size."
+    },
+    "img": "k-giraffe"
+   },
+   {
+    "id": "info",
+    "type": "cols",
+    "on": true,
+    "h": {
+     "bn": "",
+     "en": ""
+    },
+    "p": {
+     "bn": "",
+     "en": ""
+    },
+    "items": [
+     {
+      "h": {
+       "bn": "আমাদের কথা",
+       "en": "About us"
+      },
+      "p": {
+       "bn": "{brand} শুধু বাচ্চাদের দোকান: জামা, জুতো, খেলনা আর বেবি কেয়ার, জন্ম থেকে ১০ বছর পর্যন্ত।",
+       "en": "{brand} is a shop just for children: clothes, shoes, toys and baby care, from newborn to 10 years."
+      }
+     },
+     {
+      "h": {
+       "bn": "কোন বয়সের জন্য",
+       "en": "Which ages"
+      },
+      "p": {
+       "bn": "জামা আর জুতো বয়স ধরে সাজানো। উপরের বয়সের ঘরে চাপ দিলেই সেই মাপের সবকিছু দেখাবে।",
+       "en": "Clothes and shoes are sorted by age. Tap an age above to see everything in that size."
+      }
+     },
+     {
+      "h": {
+       "bn": "ডেলিভারি",
+       "en": "Delivery"
+      },
+      "p": {
+       "bn": "সারা বাংলাদেশে ডেলিভারি। ঢাকার ভিতরে ৳{inside}, বাইরে ৳{outside}। ঢাকায় ৳{free} বা তার বেশি অর্ডারে ডেলিভারি ফ্রি।",
+       "en": "We deliver all over Bangladesh. ৳{inside} inside Dhaka, ৳{outside} outside. Free inside Dhaka on orders of ৳{free} or more."
+      }
+     }
+    ]
+   },
+   {
+    "id": "faq",
+    "type": "faq",
+    "on": true,
+    "h": {
+     "bn": "সাধারণ প্রশ্ন",
+     "en": "Common questions"
+    },
+    "p": {
+     "bn": "",
+     "en": ""
+    },
+    "items": [
+     {
+      "h": {
+       "bn": "বাচ্চার সাইজ কীভাবে বুঝব?",
+       "en": "How do I choose the size?"
+      },
+      "p": {
+       "bn": "উচ্চতা মেপে নিন, তারপর উপরের সাইজের ঘরে সেটা বসান। দুই সাইজের মাঝামাঝি হলে বড়টা নিন।",
+       "en": "Measure your child's height and set it in the size finder above. Between two sizes, take the bigger one."
+      }
+     },
+     {
+      "h": {
+       "bn": "টাকা কখন দেব?",
+       "en": "When do I pay?"
+      },
+      "p": {
+       "bn": "ক্যাশ অন ডেলিভারি আছে, পণ্য হাতে পেয়ে টাকা দিন।",
+       "en": "Cash on delivery is available: pay when it arrives."
+      }
+     },
+     {
+      "h": {
+       "bn": "অর্ডার কোথায় আছে জানব কীভাবে?",
+       "en": "How do I follow my order?"
+      },
+      "p": {
+       "bn": "অর্ডার রেফারেন্স আর মোবাইল নম্বর দিয়ে “অর্ডার ট্র্যাক”-এ দেখুন।",
+       "en": "Use Track Order with your order reference and mobile number."
+      }
+     }
+    ]
+   },
+   {
+    "id": "trust",
+    "type": "trust",
+    "on": true,
+    "h": {
+     "bn": "",
+     "en": ""
+    },
+    "p": {
+     "bn": "",
+     "en": ""
+    },
+    "items": [
+     {
+      "ic": "truck",
+      "h": {
+       "bn": "ফ্রি ডেলিভারি",
+       "en": "Free delivery"
+      },
+      "p": {
+       "bn": "ঢাকায় ৳{free}+ অর্ডারে",
+       "en": "Inside Dhaka above ৳{free}"
+      }
+     },
+     {
+      "ic": "cash",
+      "h": {
+       "bn": "ক্যাশ অন ডেলিভারি",
+       "en": "Cash on delivery"
+      },
+      "p": {
+       "bn": "পণ্য হাতে পেয়ে টাকা দিন",
+       "en": "Pay when it arrives"
+      }
+     },
+     {
+      "ic": "wa",
+      "h": {
+       "bn": "WhatsApp অর্ডার",
+       "en": "WhatsApp order"
+      },
+      "p": {
+       "bn": "এক মেসেজেই অর্ডার করুন",
+       "en": "Order in one message"
+      }
+     },
+     {
+      "ic": "route",
+      "h": {
+       "bn": "সহজ ট্র্যাকিং",
+       "en": "Easy tracking"
+      },
+      "p": {
+       "bn": "অর্ডারের প্রতিটি ধাপ দেখুন",
+       "en": "Follow every step"
+      }
+     }
+    ]
+   },
+   {
+    "id": "news",
+    "type": "news",
+    "on": true,
+    "h": {
+     "bn": "নতুন জামা এলে সবার আগে জানুন",
+     "en": "Be first to see new arrivals"
+    },
+    "p": {
+     "bn": "ইমেইল দিন, নতুন কালেকশন আর অফার এলেই জানাব।",
+     "en": "Leave your email and we will tell you about new clothes and offers."
+    }
+   }
+  ],
+  "search": {
+   "typed": {
+    "bn": "পার্টি ড্রেস\nশীতের কাপড়\nবাচ্চাদের জুতো\nখেলনা",
+    "en": "Party dress\nWinter wear\nBaby shoes\nToys"
+   },
+   "chips": {
+    "bn": "",
+    "en": ""
+   },
+   "syn": "dress, frock, ফ্রক, ড্রেস, জামা, party, পার্টি\nshoe, shoes, জুতো, জুতা, sandal\ntoy, toys, খেলনা, block, ব্লক\nwinter, শীত, শীতের, jacket, জ্যাকেট, sweater, সোয়েটার\nsummer, গরম, গরমের\ngirl, girls, মেয়ে\nboy, boys, ছেলে, ছেলেদের\nnewborn, নবজাতক, baby care, বেবি কেয়ার, gift, গিফট, উপহার"
+  }
+ },
+ "offer": {
+  "on": true,
+  "kind": "offer",
+  "img": "",
+  "bg": "cocoa",
+  "art": [],
+  "pill": {
+   "bn": "ছোট্ট মনিদের জন্য",
+   "en": "For your little ones"
+  },
+  "h": {
+   "bn": "ছাড়",
+   "en": "OFF"
+  },
+  "p": {
+   "bn": "সর্বোচ্চ",
+   "en": "UP TO"
+  },
+  "btn": {
+   "bn": "অফার দেখুন",
+   "en": "See the offers"
+  },
+  "link": "sale"
+ },
+ "cfg": {
+  "v": 3,
+  "skin": "kids",
+  "btn": "ghorer",
+  "tickerOn": true,
+  "interval": 6,
+  "brand": {
+   "name": "Kids Shop",
+   "logo": ""
+  },
+  "delivery": {
+   "inside": 80,
+   "outside": 120,
+   "free": 2500
+  },
+  "ticker": [
+   {
+    "bn": "ঢাকায় ৳{free}+ অর্ডারে ফ্রি ডেলিভারি",
+    "en": "Free delivery inside Dhaka above ৳{free}"
+   },
+   {
+    "bn": "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি",
+    "en": "Cash on Delivery all over Bangladesh"
+   },
+   {
+    "bn": "সাইজ নিয়ে প্রশ্ন? WhatsApp-এ জিজ্ঞেস করুন",
+    "en": "Not sure about the size? Ask us on WhatsApp"
+   }
+  ],
+  "slides": [
+   {
+    "on": true,
+    "kind": "offer",
+    "img": "",
+    "bg": "cocoa",
+    "art": [],
+    "pill": {
+     "bn": "ছোট্ট মনিদের জন্য",
+     "en": "For your little ones"
+    },
+    "h": {
+     "bn": "ছাড়",
+     "en": "OFF"
+    },
+    "p": {
+     "bn": "সর্বোচ্চ",
+     "en": "UP TO"
+    },
+    "btn": {
+     "bn": "অফার দেখুন",
+     "en": "See the offers"
+    },
+    "link": "sale"
+   },
+   {
+    "on": true,
+    "kind": "",
+    "img": "",
+    "imgM": "",
+    "bg": "rose",
+    "art": [
+     "k-bow",
+     "k-blue",
+     "k-pink"
+    ],
+    "pill": {
+     "bn": "পার্টি কালেকশন",
+     "en": "Party collection"
+    },
+    "h": {
+     "bn": "জন্মদিনের সাজ, আরামের কাপড়ে",
+     "en": "Birthday best, comfy enough to dance in"
+    },
+    "p": {
+     "bn": "বো, নেট আর লেসের ড্রেস, সাথে মানানসই জুতো।",
+     "en": "Bows, tulle and lace, with shoes to match."
+    },
+    "btn": {
+     "bn": "পার্টি ড্রেস দেখুন",
+     "en": "Shop party dresses"
+    },
+    "link": "party"
+   },
+   {
+    "on": true,
+    "kind": "",
+    "img": "",
+    "imgM": "",
+    "bg": "slate",
+    "art": [
+     "k-bunny",
+     "k-jacket",
+     "k-floral"
+    ],
+    "pill": {
+     "bn": "শীতের কালেকশন",
+     "en": "Winter collection"
+    },
+    "h": {
+     "bn": "শীতে উষ্ণ, সারাদিন খেলা",
+     "en": "Warm all winter, ready to play"
+    },
+    "p": {
+     "bn": "দৌড়ঝাঁপের জন্য নরম, আরামের শীতের কাপড়।",
+     "en": "Soft winter clothes made for running around."
+    },
+    "btn": {
+     "bn": "শীতের কাপড় দেখুন",
+     "en": "Shop winter wear"
+    },
+    "link": "girls-winter"
+   }
+  ],
+  "promos": [
+   {
+    "on": true,
+    "img": "k-car",
+    "bg": "mint",
+    "k": {
+     "bn": "খেলতে খেলতে শেখা",
+     "en": "Play and learn"
+    },
+    "h": {
+     "bn": "নতুন খেলনা",
+     "en": "New toys"
+    },
+    "link": "toys"
+   },
+   {
+    "on": true,
+    "img": "k-pink",
+    "bg": "rose",
+    "k": {
+     "bn": "ছোট্ট পায়ের জন্য",
+     "en": "For little feet"
+    },
+    "h": {
+     "bn": "পার্টি জুতো",
+     "en": "Party shoes"
+    },
+    "link": "shoes"
+   }
+  ],
+  "bb": {
+   "h": {
+    "bn": "",
+    "en": ""
+   },
+   "line": {
+    "bn": "",
+    "en": ""
+   }
+  }
+ },
+ "pages": {
+  "about": {
+   "bn": "{brand} শুধু বাচ্চাদের জন্য একটা দোকান। জামা, জুতো, খেলনা আর বেবি কেয়ার, জন্ম থেকে ১০ বছর পর্যন্ত ছোট্ট মনির সবকিছু এখানে পাবেন।\n\n## আমাদের প্রতিশ্রুতি\n- ছবিতে যা দেখবেন, হাতে তা-ই পাবেন\n- বয়স আর উচ্চতা মিলিয়ে সাইজ বাছতে সাহায্য\n- সারা বাংলাদেশে ক্যাশ অন ডেলিভারি\n- অর্ডারের পরও ফোন আর WhatsApp-এ সাহায্য",
+   "en": "{brand} is a shop just for children. Clothes, shoes, toys and baby care, from newborn to 10 years.\n\n## Our promise\n- What you see in the photo is what you get\n- Help choosing the size by age and height\n- Cash on delivery all over Bangladesh\n- Help by phone and WhatsApp after you order"
+  },
+  "size": {
+   "bn": "বাচ্চার বয়স আর উচ্চতা মিলিয়ে সাইজ বাছুন। বয়স আর উচ্চতা আলাদা সাইজ দেখালে উচ্চতাটা ধরুন।",
+   "en": "Choose the size by age and height. If the two point to different sizes, go by height."
+  }
+ }
+}

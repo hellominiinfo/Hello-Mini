@@ -63,6 +63,15 @@ export function setClientIp(req: Request, ip: string | undefined): void {
   if (ip) trustedIp.set(req, String(ip).slice(0, 64));
 }
 
+export type Geo = { country: string; region: string; city: string };
+/** Country and city worked out by the hosting platform (Netlify's context.geo). */
+const trustedGeo = new WeakMap<Request, Geo>();
+export function setClientGeo(req: Request, g: any): void {
+  const s = (v: unknown) => String(v || "").replace(/[<>\u0000-\u001f]/g, "").slice(0, 60);
+  if (g && typeof g === "object") trustedGeo.set(req, { country: /^[A-Z]{2}$/.test(g.country?.code || "") ? g.country.code : "", region: s(g.subdivision?.name), city: s(g.city) });
+}
+export const clientGeo = (req: Request): Geo => trustedGeo.get(req) || { country: "", region: "", city: "" };
+
 export function clientIp(req: Request): string {
   const t = trustedIp.get(req);
   if (t) return t;

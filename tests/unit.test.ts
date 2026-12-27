@@ -4,6 +4,8 @@ import crypto from "node:crypto";
 import { encryptPayload, generateVapidKeys, vapidAuthHeader } from "../server/webpush";
 import { normPhone, isDhaka, encrypt, decrypt, clientIp, setClientIp } from "../server/util";
 import { couponDiscount, deliveryCharge, allowedNext, newRef } from "../server/orders";
+import { sourceOf } from "../server/insights";
+import { checkTotp, totpAt } from "../server/twofactor";
 import { checkCfg, isImgRef, productSchema } from "../server/validate";
 
 test("web push encryption matches RFC 8291 Appendix A", () => {
@@ -54,7 +56,9 @@ test("order status rules", () => {
   assert.deepEqual(allowedNext("received"), ["confirmed", "processing", "shipped", "delivered", "cancelled"]);
   assert.deepEqual(allowedNext("delivered"), ["returned"]);
   assert.deepEqual(allowedNext("cancelled"), []);
-  assert.match(newRef(), /^ST-[A-HJ-NP-Z2-9]{6}$/);
+  // order numbers start with the shop's own letters
+  assert.match(newRef("Sitraya"), /^ST-[A-HJ-NP-Z2-9]{6}$/);
+  assert.match(newRef("Hello Mini"), /^HM-[A-HJ-NP-Z2-9]{6}$/);
 });
 
 test("secrets round-trip with AES-GCM and detect tampering", () => {
@@ -91,4 +95,36 @@ test("client IP comes from the platform, not from headers a visitor can send", (
   assert.equal(clientIp(r), "203.0.113.7");
   const r2 = new Request("https://x.test/", { headers: { "x-forwarded-for": "6.6.6.6, 1.2.3.4" } });
   assert.equal(clientIp(r2), "1.2.3.4");
+});
+
+test("where a visitor came from", () => {
+  const src = (ref: string, q = "", ua = "Mozilla/5.0 Chrome/130") => sourceOf({ ref, q, own: "shop.example" }, ua).src;
+  assert.equal(src("https://l.facebook.com/"), "facebook");
+  assert.equal(src("", "?utm_source=ig"), "instagram");
+  assert.equal(src("", "?ttclid=1"), "tiktok");
+  assert.equal(src("", "", "Mozilla/5.0 Instagram 350.0"), "instagram");
+  assert.equal(src("https://www.google.com/"), "google");
+  assert.equal(src("https://shop.example/p/1"), "direct");
+  assert.equal(src(""), "direct");
+});
+
+test("two-step codes follow RFC 6238", () => {
+  // test vector of the RFC: secret "12345678901234567890", 59 seconds after 1970
+  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  assert.equal(totpAt(secret, 1), "287082");
+  assert.equal(checkTotp(secret, "287082", 0, 59000), 1);
+  assert.equal(checkTotp(secret, "287082", 1, 59000), 0, "a used code is refused");
+  assert.equal(checkTotp(secret, "287082", 0, 59000 + 5 * 30000), 0, "an old code is refused");
+});
+
+test("the old square slider photos are shown in their refitted versions, everything else stays", async () => {
+  const { upgradeCfg } = await import("../server/store");
+  const own = { on: true, img: "/m/AAAAAAAAAAAAAAAAAAAA", imgM: "", p: { bn: "ক", en: "Mine" } };
+  const once = upgradeCfg({ slides: [{ on: true, img: "/m/WErP6K5xpvr2cEQjfREg", imgM: "/m/uJqmiDlHMdJtZmFxSKnr", h: { bn: "ক", en: "Dress" }, p: { bn: "খ", en: "Write your text here." } }, structuredClone(own)] });
+  const twice = upgradeCfg(structuredClone(once));
+  for (const cfg of [once, twice]) {
+    const s = cfg.slides.find((x: any) => x.img === "s-bow");
+    assert.equal(s.imgM, "s-bow-m"); assert.equal(s.fit, "fill"); assert.equal(s.h.en, "Dress"); assert.equal(s.p.en, "");
+    assert.deepEqual(cfg.slides.at(-1), own);
+  }
 });

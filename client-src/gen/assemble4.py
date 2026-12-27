@@ -1,4 +1,8 @@
-import re, os, json, base64, sys
+"""Step 1 of the build: joins the base page (site/sitriya3.src.html) with site/parts/*.
+
+  python3 gen/assemble4.py <client-src> <output.html>      (called by build_prod.py)
+"""
+import re, os, json, sys
 B = sys.argv[1]
 S = os.path.join(B, "site")
 src = open(os.path.join(S, "sitriya3.src.html")).read()
@@ -22,11 +26,9 @@ rep('\n<script>\n(function(){', '\n' + open(os.path.join(S, "parts/admin.html"))
 rep('</style>', open(os.path.join(S, "parts/admin.css")).read() + '\n' + open(os.path.join(S, "parts/phase1.css")).read() + '\n' + open(os.path.join(S, "parts/phase2.css")).read() + '\n</style>')
 
 # ---------- JS ----------
-assert src.count("P.filter(") == 9, src.count("P.filter(")
+assert src.count("P.filter(") >= 5, src.count("P.filter(")
 src = src.replace("P.filter(", "PL().filter(")
-rep('var P = [\n  {id:"n1"', 'var DEFAULT_P = [\n  {id:"n1"')
 rep('var BY = {}; P.forEach(function(p){ BY[p.id] = p; });', 'var DB, P, BY = {}, cfg, DBKEY = "st4_db", FLOW_S = ["received","confirmed","processing","shipped","delivered"];')
-rep('var CATS = [\n', 'var DEFAULT_CATS = [\n')
 rep('var CAT = {}; CATS.forEach(function(c){ CAT[c.id] = c; });', 'var CATS, CAT = {};')
 rep('var minOf = function(cat){ return Math.min.apply(null, PL().filter(function(p){ return p.cat === cat; }).map(price)); };',
     'var minOf = function(cat){ var m = Math.min.apply(null, PL().filter(function(p){ return p.cat === cat; }).map(price)); return isFinite(m) ? m : 0; };')
@@ -88,29 +90,15 @@ rep('if(tg.dataset.add){ var p = BY[tg.dataset.add]; add(p.id, null, 1); var src
 rep('if(tg.dataset.buy){ add(tg.dataset.buy, null, 1); openCart(); return; }', 'if(tg.dataset.buy){ if(add(tg.dataset.buy, null, 1)) openCart(); return; }')
 rep("""+ '<button class="btn b-em add" data-add="'+p.id+'">'+ic("bag")+esc(t("add"))+'</button></div></article>';""",
     """+ (totalStock(p) ? '<button class="btn b-em add" data-add="'+p.id+'">'+ic("bag")+esc(t("add"))+'</button>' : '<button class="btn add" disabled>'+esc(t("oos"))+'</button>') + '</div></article>';""")
-n = src.count("I(p.id)"); assert n >= 6, n
+n = src.count("I(p.id)"); assert n >= 5, n
 src = src.replace("I(p.id)", "I(p.img || p.id)")
 rep("""th.innerHTML = '<img src="'+I(thumbKey)+'" alt="">';""", """th.innerHTML = '<img src="'+I(BY[thumbKey].img || thumbKey)+'" alt="">';""")
 rep('img.src = I(key);', 'img.src = I((BY[key] || {}).img || key);')
 rep('"https://wa.me/?text="', 'waBase() + "?text="', 2)
 rep('$("#tickerBar").hidden = !cfg.tickerOn;', '$("#tickerBar").hidden = !cfg.tickerOn; applySettings();')
-rep('$("#openCz").addEventListener("click", function(){ renderCZ(); openPanel($("#cz")); });\n', '')
-rep('cfg = clone(DEF); saveCfg(); renderAll(); renderCZ();', 'cfg = DB.cfg = clone(DEF); logA("Website content reset", ""); saveCfg(); renderAll(); renderCZ();')
-rep('  saveCfg(); renderSlides(true); renderPromos(); renderTicker(); applyStatic(); renderCZ();\n});',
-    '  logA("Website content changed", a); saveCfg(); renderSlides(true); renderPromos(); renderTicker(); applyStatic(); renderCZ();\n});')
 rep('function renderAll(keepSlide){\n  applyStatic();', 'function renderAll(keepSlide){\n  P = DB.products; CATS = DB.categories; cfg = DB.cfg; reindex();\n  applyStatic();')
 rep('// ================= boot =================',
     open(os.path.join(S, "parts/store_add.js")).read() + "\n" + open(os.path.join(S, "parts/admin.js")).read() + "\n" + open(os.path.join(S, "parts/polish.js")).read() + "\n" + open(os.path.join(S, "parts/phase1.js")).read() + "\n" + open(os.path.join(S, "parts/phase2.js")).read() + "\n// ================= boot =================")
-rep('paintIcons();\nrenderAll();\n', 'paintIcons();\nrenderAll();\nif(location.hash === "#admin") showView();\nloadVideos(function(n){ if(n){ renderAll(true); if(wasAdmin && A.logged) aRender(); } });\n')
-src = src.replace("<title>Sitraya Homepage</title>", "<title>Sitraya Store</title>")
-open(os.path.join(S, "sitriya4.src.html"), "w").write(src)
-
-m2 = {}
-for f in os.listdir(os.path.join(B, "cut")):
-    m2[f[:-4]] = "data:image/svg+xml;base64," + base64.b64encode(open(os.path.join(B, "cut", f), "rb").read()).decode()
-for f, mt in [("cover.jpg", "image/jpeg"), ("logo-dark.png", "image/png"), ("logo-light.png", "image/png"), ("logo-gold.png", "image/png")]:
-    m2[f.rsplit(".", 1)[0]] = "data:%s;base64," % mt + base64.b64encode(open(os.path.join(B, "brand", f), "rb").read()).decode()
-h = src.replace("__IMG_MAP__", json.dumps(m2))
-if not h.lstrip().lower().startswith("<!doctype"): h = "<!doctype html>\n" + h
-open(os.path.join(S, "sitriya.html"), "w").write(h)
-print(len(h) // 1024, "KB")
+home = json.load(open(os.path.join(S, "parts/home_def.json"), encoding="utf-8"))
+rep("__HOME_DEF__", json.dumps(home, ensure_ascii=False, separators=(",", ":")))
+open(sys.argv[2], "w", encoding="utf-8").write(src)

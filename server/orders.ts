@@ -16,9 +16,16 @@ export type OrderDoc = {
 };
 
 const REF_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export function newRef(): string {
+/** Order numbers start with the shop's initials: "Hello Mini" gives HM-…, one word gives its first letters. */
+export function refPrefix(brand: string): string {
+  const w = String(brand || "").toUpperCase().split(/[^A-Z]+/).filter(Boolean);
+  if (w.length > 1) return w.map((x) => x[0]).join("").slice(0, 3);
+  const c = (w[0] || "").replace(/(?!^)[AEIOU]/g, "").slice(0, 2);
+  return c.length === 2 ? c : "OR";
+}
+export function newRef(brand = ""): string {
   const b = crypto.randomBytes(6);
-  let r = "ST-";
+  let r = refPrefix(brand) + "-";
   for (let i = 0; i < 6; i++) r += REF_CHARS[b[i] % REF_CHARS.length];
   return r;
 }
@@ -108,7 +115,7 @@ export async function createOrder(req: Request, input: OrderInput): Promise<Orde
       status: "received", history: [{ s: "received", at: now, by: "customer" }], courier: "", tracking: "", notes: "", stockOut: true,
     };
     for (let i = 0; i < 6 && !ref; i++) {
-      const cand = newRef();
+      const cand = newRef(cfg.brand?.name);
       doc.ref = doc.id = cand;
       const r = await tx`insert into orders (ref, status, phone, doc) values (${cand}, 'received', ${phone}, ${tx.json(doc as any)}) on conflict (ref) do nothing`;
       if (r.count === 1) ref = cand;
@@ -139,9 +146,9 @@ export function publicOrderView(o: OrderDoc) {
 
 export async function trackOrder(req: Request, refRaw: string, phoneRaw: string) {
   await rateLimit(`track:ip:${clientIp(req)}`, 30, 10 * 60);
-  const ref = String(refRaw || "").trim().toUpperCase().replace(/^ST(?=[A-Z0-9]{6}$)/, "ST-");
+  const ref = String(refRaw || "").trim().toUpperCase().replace(/\s+/g, "").replace(/^([A-Z]{2,3})(?=[A-Z0-9]{6}$)/, "$1-");
   const phone = normPhone(phoneRaw);
-  if (!/^ST-[A-Z0-9]{6}$/.test(ref) || !phone) return null;
+  if (!/^[A-Z]{2,3}-[A-Z0-9]{6}$/.test(ref) || !phone) return null;
   const rows = await sql()<{ doc: OrderDoc }[]>`select doc from orders where ref = ${ref} and phone = ${phone}`;
   if (!rows.length) return null;
   const o = rows[0].doc;

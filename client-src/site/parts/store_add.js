@@ -59,81 +59,7 @@ function applySettings(){
   if(S.email) $$('[data-t="email"]').forEach(function(el){ el.textContent = S.email; });
   if(tx(S.addr)) $$('[data-t="addr"]').forEach(function(el){ el.textContent = tx(S.addr); });
 }
-function rng(seed){ return function(){ seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
-function makeVariants(p, r){
-  var vs = [];
-  p.sizes.forEach(function(s){ p.colors.forEach(function(c, j){
-    var st = 2 + Math.floor(r() * 11); var x = r(); if(x < .1) st = 0; else if(x < .2) st = 2;
-    vs.push({sku:p.sku + "-" + String(s).replace(/[^A-Za-z0-9]/g, "") + "-" + (j + 1), size:s, color:c, stock:st});
-  }); });
-  return vs;
-}
-function newRef(){
-  var A2 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r;
-  do { r = "ST-"; for(var i = 0; i < 6; i++) r += A2[Math.floor(Math.random() * A2.length)]; } while(DB && DB.orders && DB.orders.some(function(o){ return o.ref === r; }));
-  return r;
-}
-function seedDB(){
-  var r = rng(20261015), now = Date.now(), DAY = 864e5;
-  var prods = clone(DEFAULT_P).map(function(p, i){
-    p.sku = "ST-" + p.cat.slice(0, 2).toUpperCase() + "-" + (101 + i); p.status = "active"; p.img = p.id;
-    p.cost = Math.round((p.sale || p.price) * .55 / 10) * 10; p.variants = makeVariants(p, r); return p;
-  });
-  var db = {v:4, cfg:clone(DEF), products:prods, categories:clone(DEFAULT_CATS), orders:[], moves:[], notifs:[], log:[], reviews:[],
-    coupons:[
-      {code:"WELCOME10", type:"percent", value:10, min:1500, maxUses:200, uses:0, expires:now + 60 * DAY, active:true},
-      {code:"EID200", type:"fixed", value:200, min:3000, maxUses:100, uses:0, expires:now + 30 * DAY, active:true}
-    ],
-    admins:[{id:"u1", name:"Owner", email:"owner@sitraya.com", role:"Super Admin", active:true}, {id:"u2", name:"Order Desk", email:"orders@sitraya.com", role:"Order Manager", active:true}],
-    settings:{store:{phone:"", whatsapp:"", email:"", addr:{bn:"", en:""}}, pay:{cod:{on:true}, bkash:{on:false, num:""}, nagad:{on:false, num:""}, rocket:{on:false, num:""}},
-      lowStock:3, reviewsApprove:true, notif:{order:true, stock:true, cancel:true, review:true},
-      meta:{pixel:"", token:"", test:"", pixelOn:false, capiOn:false, testMode:true, events:{PageView:true, ViewContent:true, Search:true, AddToCart:true, InitiateCheckout:true, AddPaymentInfo:false, Purchase:true}}}};
-  var NAMES = ["Nusrat Jahan","Farhana Akter","Sadia Islam","Tahmina Begum","Rumana Haque","Ayesha Siddika","Mehjabin Rahman","Sharmin Sultana","Lamia Chowdhury","Fatema Khatun","Tasnim Ahmed","Jannatul Ferdous","Rafiq Hasan","Mahmudul Karim"];
-  var DIST = ["Dhaka","Dhaka","Dhaka","Gazipur","Narayanganj","Chattogram","Sylhet","Rajshahi","Khulna","Cumilla","Mymensingh","Barishal"];
-  var AREAS = {Dhaka:["Mirpur","Dhanmondi","Uttara","Mohammadpur","Badda","Bashundhara"], other:["Sadar","Town Hall","College Road","Station Road"]};
-  for(var i = 0; i < 26; i++){
-    var age = Math.pow(r(), 1.3) * 21 * DAY, at = now - age, d = age / DAY;
-    var n = 1 + Math.floor(r() * 2.3), items = [];
-    for(var k = 0; k < n; k++){
-      var p = prods[Math.floor(r() * prods.length)], v = p.variants[Math.floor(r() * p.variants.length)];
-      items.push({pid:p.id, en:p.en, bn:p.bn, sku:v.sku, size:v.size, color:v.color, qty:r() < .8 ? 1 : 2, unit:price(p)});
-    }
-    var sub = items.reduce(function(a, x){ return a + x.unit * x.qty; }, 0);
-    var dist = DIST[Math.floor(r() * DIST.length)], zone = dist === "Dhaka" ? "in" : "out";
-    var del = zone === "in" ? (sub >= 2000 ? 0 : 80) : 150;
-    var disc = (r() < .18 && sub >= 1500) ? Math.round(sub * .1) : 0;
-    var x = r(), st;
-    if(d > 7) st = x < .74 ? "delivered" : x < .86 ? "cancelled" : x < .93 ? "returned" : "shipped";
-    else if(d > 3) st = x < .4 ? "shipped" : x < .7 ? "delivered" : x < .9 ? "processing" : "cancelled";
-    else st = x < .45 ? "received" : x < .75 ? "confirmed" : "processing";
-    var hist = [{s:"received", at:at, by:"customer"}], tt = at;
-    if(st === "cancelled") hist.push({s:"cancelled", at:at + 3 * 36e5, by:"Owner", note:"Customer asked to cancel"});
-    else { var upto = st === "returned" ? 4 : FLOW_S.indexOf(st); for(var j = 1; j <= upto; j++){ tt += (4 + r() * 20) * 36e5; if(tt > now) tt = now - 6e4 * (upto - j + 1); hist.push({s:FLOW_S[j], at:tt, by:"Owner"}); } if(st === "returned") hist.push({s:"returned", at:Math.min(now, tt + 2 * DAY), by:"Owner", note:"Size did not fit"}); }
-    var nm2 = NAMES[Math.floor(r() * NAMES.length)], ph = "017000000" + String(10 + Math.floor(r() * 80));
-    var pay = r() < .85 ? "cod" : "bkash";
-    db.orders.push({id:"", ref:"", at:at, demo:true, source:r() < .2 ? "whatsapp" : "web",
-      customer:{name:nm2, phone:ph, wa:"", district:dist, area:(AREAS[dist] || AREAS.other)[Math.floor(r() * 4)], addr:"House " + (1 + Math.floor(r() * 90)) + ", Road " + (1 + Math.floor(r() * 20)), note:""},
-      zone:zone, items:items, sub:sub, disc:disc, coupon:disc ? "WELCOME10" : "", del:del, total:sub - disc + del, pay:pay, trx:pay === "bkash" ? "DEMO" + Math.floor(r() * 1e6) : "",
-      payStatus:st === "delivered" ? "paid" : st === "returned" ? "refunded" : (pay === "bkash" && st !== "cancelled" ? "paid" : "unpaid"),
-      status:st, history:hist, courier:(st === "shipped" || st === "delivered" || st === "returned") ? ["Pathao","Steadfast","RedX"][Math.floor(r() * 3)] : "", tracking:"", notes:"", stockOut:false});
-    if(disc) db.coupons[0].uses++;
-  }
-  DB = db;
-  db.orders.forEach(function(o){ o.ref = o.id = newRef(); });
-  db.orders.sort(function(a, b){ return b.at - a.at; });
-  db.orders.filter(function(o){ return o.status === "received"; }).slice(0, 4).forEach(function(o){ db.notifs.push({id:"n" + o.ref, type:"order", title:"New order " + o.ref, body:o.customer.name + " · " + amtS(o.total), at:o.at, read:false, ref:o.ref}); });
-  prods.forEach(function(p){ p.variants.forEach(function(v){ if(v.stock <= db.settings.lowStock) db.notifs.push({id:"s" + v.sku, type:"stock", title:(v.stock ? "Low stock: " : "Out of stock: ") + p.en, body:v.sku + " · " + v.stock + " left", at:now - 36e5, read:true, ref:p.id}); }); });
-  db.notifs.sort(function(a, b){ return b.at - a.at; });
-  db.log.push({at:now, who:"System", action:"Demo data created", detail:prods.length + " products, " + db.orders.length + " demo orders"});
-  return db;
-}
 function amtS(n){ return "৳" + Number(n || 0).toLocaleString("en-IN"); }
-function initDB(){
-  var d = store.get(DBKEY, null);
-  DB = d && d.v === 4 ? d : seedDB();
-  cfg = DB.cfg; P = DB.products; CATS = DB.categories; reindex();
-  if(!d) store.set(DBKEY, DB);
-}
 function notify(type, title, body, ref){
   DB.notifs.unshift({id:"n" + Date.now() + Math.random().toString(36).slice(2, 6), type:type, title:title, body:body || "", at:Date.now(), read:false, ref:ref || ""});
   if(DB.notifs.length > 150) DB.notifs.length = 150;
@@ -226,40 +152,6 @@ function orderText(o){
   var lines = o.items.map(function(x, i){ return (i + 1) + ". " + x[L] + " (" + x.size + ") x" + x.qty + " = " + money(x.unit * x.qty); });
   return (L === "bn" ? "আসসালামু আলাইকুম, আমার অর্ডার:\n" : "Hello, my order:\n") + t("ref") + ": " + o.ref + "\n" + lines.join("\n") + "\n" + t("total") + ": " + money(o.total) + "\n" + o.customer.name + ", " + o.customer.phone + "\n" + o.customer.addr + ", " + o.customer.area + ", " + o.customer.district;
 }
-function placeOrder(){
-  if(placing) return;
-  if(!validateCo()){ renderCart(); var f = $("#bagBody .cf.bad input, #bagBody .cf.bad textarea"); if(f) f.focus(); return; }
-  placing = true; $("#checkout").disabled = true;
-  var lines = [], problem = "";
-  cart.forEach(function(l){
-    var p = BY[l.id];
-    if(!p || p.status !== "active"){ problem = fill(t("stock_changed"), p ? nm(p) : "?"); return; }
-    if(stockOf(p, l.size, l.color) < l.qty){ problem = fill(t("stock_changed"), nm(p)); return; }
-    var v = variantOf(p, l.size, l.color);
-    lines.push({pid:p.id, en:p.en, bn:p.bn, sku:v.sku, size:l.size, color:l.color, qty:l.qty, unit:price(p)});
-  });
-  if(problem){ placing = false; $("#checkout").disabled = false; toast(problem, ""); bagView = "cart"; renderCart(); return; }
-  var s = totals(), cr = coupon ? couponCheck(coupon, s.sub) : null, now = Date.now();
-  var o = {id:"", ref:newRef(), at:now, demo:false, source:"web",
-    customer:{name:form.name.trim(), phone:normPhone(form.phone), wa:normPhone(form.wa), district:form.district.trim(), area:form.area.trim(), po:String(form.po || "").trim(), addr:form.addr.trim(), note:form.note.trim()},
-    zone:zone, items:lines, sub:s.sub, disc:s.disc, coupon:cr && cr.ok ? cr.c.code : "", del:s.del, total:s.tot,
-    pay:form.pay, trx:form.pay === "cod" ? "" : form.trx.trim(), payStatus:form.pay === "cod" ? "unpaid" : "verify",
-    status:"received", history:[{s:"received", at:now, by:"customer"}], courier:"", tracking:"", notes:"", stockOut:true};
-  o.id = o.ref;
-  lines.forEach(function(x){
-    var p = BY[x.pid], v = variantOf(p, x.size, x.color);
-    v.stock -= x.qty;
-    DB.moves.unshift({at:now, pid:p.id, sku:v.sku, d:-x.qty, why:"Order " + o.ref});
-    if(v.stock <= DB.settings.lowStock && DB.settings.notif.stock) notify("stock", (v.stock ? "Low stock: " : "Out of stock: ") + p.en, v.sku + " · " + v.stock + " left", p.id);
-  });
-  if(cr && cr.ok) cr.c.uses++;
-  DB.orders.unshift(o);
-  if(DB.settings.notif.order) notify("order", "New order " + o.ref, o.customer.name + " · " + amtS(o.total) + " · " + o.customer.district, o.ref);
-  saveDB();
-  cart = []; coupon = ""; form.trx = ""; form.note = ""; saveCart();
-  lastOrder = o; bagView = "done"; placing = false; $("#checkout").disabled = false;
-  renderCart(); renderGrids(); renderTop();
-}
 $("#bagBody").addEventListener("click", function(e){
   if(e.target.closest("[data-coback]")){ bagView = "cart"; renderCart(); return; }
   if(e.target.closest("[data-cpap]")){ coupon = ($("#cpIn").value || "").trim().toUpperCase(); renderCart(); return; }
@@ -273,18 +165,6 @@ function selText(el){ try{ var r = document.createRange(); r.selectNodeContents(
 function openTrack(ref, phone){
   $("#trkRef").value = ref || ""; $("#trkPh").value = phone || ""; $("#trkRes").innerHTML = "";
   openPanel($("#trk")); if(ref && phone) runTrack();
-}
-function runTrack(){
-  var ref = $("#trkRef").value.trim().toUpperCase(), ph = normPhone($("#trkPh").value);
-  var o = DB.orders.filter(function(x){ return x.ref === ref && x.customer.phone === ph; })[0];
-  if(!o){ $("#trkRes").innerHTML = '<p class="tk-nf">'+ic("info")+esc(t("trk_nf"))+'</p>'; return; }
-  var at = {}; o.history.forEach(function(h){ at[h.s] = h.at; });
-  var steps = FLOW_S.slice(); if(o.status === "cancelled") steps = ["received","cancelled"]; if(o.status === "returned") steps = FLOW_S.concat(["returned"]);
-  var curI = steps.indexOf(o.status);
-  var dt = function(ts){ try{ return digits(new Date(ts).toLocaleString(L === "bn" ? "bn-BD" : "en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", timeZone:"Asia/Dhaka"})); }catch(x){ return ""; } };
-  $("#trkRes").innerHTML = '<div class="tk-card"><div class="tk-top"><b>'+esc(o.ref)+'</b><span>'+money(o.total)+' · '+esc(t("pay_status"))+': '+esc(t("ps_" + o.payStatus))+'</span></div><ol class="tl">'
-    + steps.map(function(s, i){ var done = i <= curI, bad = s === "cancelled" || s === "returned"; return '<li class="'+(done ? 'done' : '')+(i === curI ? ' cur' : '')+(bad ? ' bad' : '')+'"><i></i><span><b>'+esc(t("s_" + s))+'</b>'+(at[s] ? '<small>'+esc(dt(at[s]))+'</small>' : '')+'</span></li>'; }).join("")
-    + '</ol>' + (o.courier ? '<p class="tk-c">'+ic("truck")+esc(t("courier"))+': <b>'+esc(o.courier)+'</b>'+(o.tracking ? ' · '+esc(t("tracking_no"))+': <b>'+esc(o.tracking)+'</b>' : '')+'</p>' : '') + '</div>';
 }
 $("#trkForm").addEventListener("submit", function(e){ e.preventDefault(); runTrack(); });
 
@@ -353,21 +233,6 @@ document.addEventListener("keydown", function(e){ var b = e.target.closest && e.
 // ----- premium navigation bar with mega menu -----
 Object.assign(T.bn, {nav_new:"নতুন এসেছে", nav_all:"সব দেখুন", hot:"হট", call_us:"কল করুন", items_n:"{x}টি ডিজাইন"});
 Object.assign(T.en, {nav_new:"New in", nav_all:"View all", hot:"HOT", call_us:"Call us", items_n:"{x} designs"});
-function renderNav(){
-  var w = document.querySelector(".navbar .wrap"); if(!w) return;
-  var h = '<a class="nl offer'+(tab === "sale" ? ' on' : '')+'" href="#new" data-cat="sale"><span class="ofi">'+ic("fire")+'</span><span>'+esc(t("offer"))+'</span><b class="hot">'+esc(t("hot"))+'</b></a><span class="nsep" aria-hidden="true"></span>';
-  h += CATS.map(function(c){
-    var ps = PL().filter(function(p){ return p.cat === c.id; });
-    return '<div class="nitem"><a class="nl'+(tab === c.id ? ' on' : '')+'" href="#new" data-cat="'+c.id+'" aria-haspopup="true"><span class="nth" style="--tint:'+c.tint+'"><img src="'+I(c.img)+'" alt=""></span><span class="nlt">'+esc(t("c_" + c.id))+'</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>'
-      + '<div class="mega" role="region" aria-label="'+esc(c[L])+'"><div class="mg-in">'
-      + '<div class="mg-hd"><span class="mg-big" style="--tint:'+c.tint+'"><span class="floaty" style="--d:6s"><img src="'+I(c.img)+'" alt=""></span></span><div><span class="mg-k">'+esc(c[L === "bn" ? "en" : "bn"])+'</span><b>'+esc(c[L])+'</b><small>'+esc(fill(t("items_n"), num(ps.length)))+(ps.length ? ' · '+esc(fill(t("from_s"), money(minOf(c.id)))) : '')+'</small><a class="btn b-gold mg-cta" href="#new" data-cat="'+c.id+'">'+esc(t("nav_all"))+' '+ic("arrow")+'</a></div></div>'
-      + '<div class="mg-ps">' + (ps.length ? ps.slice(0, 4).map(function(p){ var o = off(p); return '<button class="mg-p" data-qv="'+p.id+'"><span class="mg-pi" style="--tint:'+p.tint+'">'+(o ? '<i class="mg-off">-'+num(o)+'%</i>' : '')+'<img src="'+I(p.img || p.id)+'" alt=""></span><span class="mg-pn">'+esc(nm(p))+'</span><span class="mg-pp">'+money(price(p))+(o ? ' <s>'+money(p.price)+'</s>' : '')+'</span></button>'; }).join("") : '<p class="mg-empty">'+esc(t("empty_cat"))+'</p>') + '</div>'
-      + '</div></div></div>';
-  }).join("");
-  var ph = (DB.settings.store || {}).phone;
-  h += '<div class="right"><a href="#track">'+ic("route")+'<span>'+esc(t("track"))+'</span></a>'+(ph ? '<span class="nph">'+ic("call")+'<span>'+esc(ph)+'</span></span>' : '')+'</div>';
-  w.innerHTML = h;
-}
 function setTab(id){ tab = id; renderTabs(); renderGrids(); renderNav(); }
 
 // ----- announcement bar: one message at a time, sliding -----
@@ -377,7 +242,7 @@ function renderTicker(){
   var bar = $("#ticker"); if(!bar) return;
   bar.className = "track tk";
   bar.innerHTML = '<button type="button" class="tk-a" data-tk="-1" aria-label="'+esc(t("prev"))+'">'+ic("chevL")+'</button><div class="tk-v" aria-live="polite">'
-    + list.map(function(x, i){ return '<span class="tk-i'+(i === 0 ? ' on' : '')+'"><span class="tk-ic">'+ic(icons[i % icons.length])+'</span><span>'+esc(tx(x))+'</span></span>'; }).join("")
+    + list.map(function(x, i){ return '<span class="tk-i'+(i === 0 ? ' on' : '')+'"><span class="tk-ic">'+ic(icons[i % icons.length])+'</span><span>'+esc(fillVars(tx(x)))+'</span></span>'; }).join("")
     + '</div><button type="button" class="tk-a" data-tk="1" aria-label="'+esc(t("next"))+'">'+ic("chevR")+'</button>';
   tkI = 0; clearInterval(tkTimer);
   if(list.length > 1 && !reduce) tkTimer = setInterval(function(){ tkGo(1); }, 4000);

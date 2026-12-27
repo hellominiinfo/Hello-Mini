@@ -1,3 +1,4 @@
+/*#admin*/
 // =====================================================================
 // ADMIN PANEL
 // =====================================================================
@@ -8,7 +9,7 @@ var ST = {
 };
 var PS = {unpaid:{l:"Unpaid", c:"#8A4B08", bg:"#FEF0C7"}, verify:{l:"Verify payment", c:"#1D4ED8", bg:"#DBEAFE"}, paid:{l:"Paid", c:"#15803D", bg:"#DCFCE7"}, refunded:{l:"Refunded", c:"#475569", bg:"#E2E8F0"}};
 var A = {page:"dashboard", range:"30", oStatus:"all", oQ:"", pQ:"", pCat:"all", pStatus:"all", sel:{}, iQ:"", iLow:false, cQ:"", lQ:"", nType:"all", draft:null, logged:false};
-A.logged = (+store.get("st_admin_s", 0) || 0) > Date.now() - 12 * 36e5;
+A.logged = false;
 var amt = amtS;
 var fdt = function(ts){ try{ return new Date(ts).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit", timeZone:"Asia/Dhaka"}); }catch(e){ return new Date(ts).toLocaleString(); } };
 var fday = function(ts){ try{ return new Date(ts).toLocaleDateString("en-GB", {day:"2-digit", month:"short", year:"numeric", timeZone:"Asia/Dhaka"}); }catch(e){ return new Date(ts).toDateString(); } };
@@ -158,7 +159,6 @@ function pgOrders(){
   var demoN = DB.orders.filter(function(o){ return o.demo; }).length;
   return '<div class="bar"><div class="chips scrollx">' + ["all"].concat(Object.keys(ST)).map(function(k){ return '<button class="chip" data-ostatus="'+k+'" aria-pressed="'+(A.oStatus === k)+'">'+(k === "all" ? "All" : ST[k].l)+' <i>'+(c[k] || 0)+'</i></button>'; }).join("") + '</div>'
     + '<label class="srch">'+ic("search")+'<span class="sr">Search orders</span><input id="aOQ" data-aq="oQ" placeholder="Search reference, name, phone, district" value="'+esc(A.oQ)+'"></label></div>'
-    + (demoN ? '<div class="note2">'+ic("info")+'<span>'+demoN+' orders marked <b>Demo</b> were added so you can try the panel. Remove them before going live.</span><button class="btn2" data-a="cleardemo">Remove demo orders</button></div>' : '')
     + '<section class="card2 flush" id="aOT">' + orderTable(filteredOrders()) + '</section>';
 }
 function allowedNext(o){
@@ -248,10 +248,13 @@ function variantRows(d){
       + '<span class="stp"><button type="button" data-a="vstep" data-vi="'+i+'" data-d="-1" aria-label="One less">−</button><input class="ti num" type="number" min="0" step="1" data-vf="stock" data-vi="'+i+'" value="'+v.stock+'" aria-label="Stock for '+esc(v.size)+'"><button type="button" data-a="vstep" data-vi="'+i+'" data-d="1" aria-label="One more">+</button></span></div>'; }).join("")
     + '<div class="vf"><span>'+d.variants.length+' variants</span><b>Total stock <span id="pTot">'+tot+'</span></b></div></div>';
 }
+/** The sizes to choose from are the ages set in Homepage → Ages, so shop filters and products always match. */
+function sizePresets(){ var a = ((cfg.home || {}).ages || []).map(function(x){ return [x.id, x.bn || x.en]; }); return [[a.map(function(x){ return x[0]; }).join(", "), "সব বয়স"]].concat(a, [["Free size", "ফ্রি সাইজ"]]); }
+function skuFor(){ var b = BRAND().replace(/[^A-Za-z ]/g, "").trim().split(/\s+/), c = ((b[0] || "K")[0] + ((b[1] || b[0] || "KD")[b[1] ? 0 : 1] || "D")).toUpperCase(), n = P.length + 101; while(P.some(function(p){ return p.sku === c + "-" + n; })) n++; return c + "-" + n; }
 function sizeColorUI(d){
   return '<div class="fld">Sizes</div><div class="chipset">' + d.sizes.map(function(s, i){ return '<span class="tg2">'+esc(s)+'<button type="button" data-a="psrm" data-i="'+i+'" aria-label="Remove size '+esc(s)+'">'+ic("x")+'</button></span>'; }).join("")
     + '<input class="tgin" id="pSizeIn" type="text" placeholder="'+(d.sizes.length ? "Add size…" : "Type a size and press Enter")+'" aria-label="Add size"></div>'
-    + '<div class="presets"><span>Quick add</span>' + [["S, M, L, XL, XXL","S–XXL"],["52, 54, 56, 58","52–58"],["Free size","Free size"],["2-3Y, 4-5Y, 6-7Y","Kids"],["38, 40, 42, 44","38–44"]].map(function(x){ return '<button type="button" class="btn2" data-a="pspre" data-v="'+x[0]+'">'+x[1]+'</button>'; }).join("") + '</div>'
+    + '<div class="presets"><span>Quick add</span>' + sizePresets().map(function(x){ return '<button type="button" class="btn2" data-a="pspre" data-v="'+x[0]+'">'+x[1]+'</button>'; }).join("") + '</div>'
     + '<div class="fld">Colours</div><div class="swset">' + d.colors.map(function(c, i){ return '<span class="swc"><label class="swp" style="background:'+c+'" title="Change colour"><input type="color" data-pc="'+i+'" value="'+c+'" aria-label="Colour '+(i + 1)+'"></label>'+(d.colors.length > 1 ? '<button type="button" class="swx" data-a="pcrm" data-i="'+i+'" aria-label="Remove colour '+(i + 1)+'">'+ic("x")+'</button>' : '')+'</span>'; }).join("")
     + '<button type="button" class="swadd" data-a="pcadd" aria-label="Add colour">'+ic("plus")+'</button></div><p class="hint3">Click a circle to change its colour.</p>';
 }
@@ -260,14 +263,14 @@ function refreshSO(){ var d = A.draft; rebuildVariants(d); $("#pSO").innerHTML =
 function addSizes(txt){ var d = A.draft; String(txt).split(",").map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(x){ if(d.sizes.indexOf(x) < 0) d.sizes.push(x); }); refreshSO(); var n = $("#pSizeIn"); if(n) n.focus(); }
 function aProduct(id){
   var isNew = id === "new";
-  var d = A.draft = isNew ? {id:"", en:"", bn:"", sku:"ST-NEW-" + (100 + P.length + 1), cat:"abaya", price:"", sale:"", cost:"", sizes:["M","L","XL"], colors:["#1B1A18"], tint:"#EFE6D6", status:"draft", isNew:1, top:0, den:"", dbn:"", img:"", variants:[]} : clone(BY[id]);
+  var d = A.draft = isNew ? {id:"", en:"", bn:"", sku:skuFor(), cat:(CATS[0] || {}).id || "", price:"", sale:"", cost:"", sizes:[], colors:["#F3F1EE"], tint:"#F3F1EE", status:"draft", isNew:1, top:0, den:"", dbn:"", img:"", variants:[]} : clone(BY[id]);
   if(isNew) rebuildVariants(d);
   var f = function(lbl, k, type, extra, ph){ var v = d[k]; return '<label class="fld">'+esc(lbl)+'<input type="'+(type || "text")+'" data-pd="'+k+'" value="'+esc(v == null ? "" : v)+'"'+(ph ? ' placeholder="'+esc(ph)+'"' : '')+(extra || "")+'></label>'; };
   var sec = function(t, icn, inner){ return '<section class="fs"><h4 class="fsh">'+ic(icn)+'<span>'+t+'</span></h4>'+inner+'</section>'; };
   var body = '<div class="err" id="pErr" hidden></div>'
-    + sec("Photo", "upload", '<label class="dz"><span class="pv big" id="pPv" style="background-image:url(\''+(d.img ? I(d.img) : '')+'\');--tint:'+d.tint+'">'+(d.img ? '' : ic("upload"))+'</span><span class="dzt"><b>'+(d.img ? "Replace photo" : "Upload product photo")+'</b><small>PNG with a transparent background floats best on the website. Large photos are resized to 1000px.</small><span class="btn2">'+ic("upload")+'Choose file</span></span><input class="sr" type="file" accept="image/*" data-pimg></label>' + galBlock(d))
+    + sec("Photo", "upload", '<label class="dz"><span class="pv big" id="pPv" style="background-image:url(\''+(d.img ? I(d.img) : '')+'\');--tint:'+d.tint+'">'+(d.img ? '' : ic("upload"))+'</span><span class="dzt"><b>'+(d.img ? "Replace photo" : "Upload product photo")+'</b><small>মাপ: <b>1000 × 1250 পিক্সেল</b> (চওড়া × উঁচু) সবচেয়ে ভালো। আলো ভালো, পেছন পরিষ্কার, পুরো জামা যেন দেখা যায়। প্রথম ছবিটাই সব জায়গায় দেখাবে।</small><span class="btn2">'+ic("upload")+'Choose file</span></span><input class="sr" type="file" accept="image/*" data-pimg></label>' + galBlock(d))
     + sec("Video · YouTube / Facebook", "play", '<div class="vrow2"><label class="fld" style="flex:1">Video link<input type="text" data-pd="video" value="'+esc(/^idb:/.test(d.video || "") ? "" : (d.video || ""))+'" placeholder="YouTube, Facebook or .mp4 link" inputmode="url"></label><label class="up-btn">'+ic("upload")+'Upload video<input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" data-pvid></label></div><div id="pVid">'+vidPreview(d.video)+'</div>')
-    + sec("Basic details", "list", '<div class="two">' + f("Name (English) *", "en", "", "", "e.g. Classic Black Abaya") + f("নাম (বাংলা) *", "bn", "", "", "যেমন: ক্লাসিক কালো আবায়া") + '</div><div class="two">' + f("SKU *", "sku") + '<label class="fld">Category<select data-pd="cat">'+CATS.map(function(c){ return '<option value="'+c.id+'"'+(d.cat === c.id ? ' selected' : '')+'>'+esc(c.en)+'</option>'; }).join("")+'</select></label></div>')
+    + sec("Basic details", "list", '<div class="two">' + f("Name (English) *", "en", "", "", "e.g. Floral Cotton Frock") + f("নাম (বাংলা) *", "bn", "", "", "যেমন: ফুলেল সুতির ফ্রক") + '</div><div class="two">' + f("SKU *", "sku") + '<label class="fld">Category<select data-pd="cat">'+CATS.map(function(c){ return '<option value="'+c.id+'"'+(d.cat === c.id ? ' selected' : '')+'>'+esc(c.en)+'</option>'; }).join("")+'</select></label></div>')
     + sec("Price", "tag", '<div class="three">' + f("Regular price (৳) *", "price", "number", ' min="1" step="1"', "e.g. 3200") + f("Sale price (৳)", "sale", "number", ' min="0" step="1"', "Optional") + f("Cost price (৳)", "cost", "number", ' min="0" step="1"', "Admin only") + '</div>')
     + sec("Description", "edit", '<label class="fld">English<textarea data-pd="den" placeholder="Fabric, fit and details">'+esc(d.den)+'</textarea></label><label class="fld">বাংলা<textarea data-pd="dbn" placeholder="কাপড়, মাপ ও বিস্তারিত">'+esc(d.dbn)+'</textarea></label>')
     + sec("Visibility", "eye", '<label class="fld">Status<select data-pd="status">'+Object.keys(PST).map(function(k){ return '<option value="'+k+'"'+(d.status === k ? ' selected' : '')+'>'+PST[k].l+(k === "active" ? " · shown on website" : k === "draft" ? " · hidden" : " · hidden, kept for records")+'</option>'; }).join("")+'</select></label>'
@@ -292,9 +295,9 @@ function saveProduct(){
   if(er.length){ var b = $("#pErr"); b.hidden = false; b.innerHTML = ic("info") + '<ul>' + er.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("") + '</ul>'; $("#adB").scrollTop = 0; return; }
   if(!d.sale) delete d.sale;
   d.video = String(d.video || "").trim(); if(d.video && !parseVideo(d.video)){ var eb2 = $("#pErr"); eb2.hidden = false; eb2.innerHTML = ic("info") + '<ul><li>The video link must be a YouTube or Facebook video link.</li></ul>'; $("#adB").scrollTop = 0; return; }
-  if(!d.img) d.img = (CAT[d.cat] || {}).img || "b1";
+  if(!d.img) d.img = (CAT[d.cat] || {}).img || "k-floral";
   var now = Date.now();
-  if(!d.id){ d.id = "p" + now.toString(36); d.tint = (CAT[d.cat] || {}).tint || "#EFE6D6"; P.push(d); d.variants.forEach(function(v){ if(v.stock) DB.moves.unshift({at:now, pid:d.id, sku:v.sku, d:v.stock, why:"Opening stock"}); }); logA("Product created", d.en + " (" + d.sku + ")"); }
+  if(!d.id){ d.id = "p" + now.toString(36); d.tint = (CAT[d.cat] || {}).tint || "#F3F1EE"; P.push(d); d.variants.forEach(function(v){ if(v.stock) DB.moves.unshift({at:now, pid:d.id, sku:v.sku, d:v.stock, why:"Opening stock"}); }); logA("Product created", d.en + " (" + d.sku + ")"); }
   else {
     var old = BY[d.id], idx = P.indexOf(old);
     d.variants.forEach(function(v){ var ov = (old.variants || []).filter(function(x){ return x.size === v.size && x.color === v.color; })[0]; var diff = v.stock - (ov ? ov.stock : 0); if(diff) DB.moves.unshift({at:now, pid:d.id, sku:v.sku, d:diff, why:"Edited in product form"}); });
@@ -329,11 +332,6 @@ function setStock(pid, vi, val, why){
 }
 
 // ---------- categories ----------
-function pgCategories(){
-  return '<div class="cgrid2">' + CATS.map(function(c, i){ var n = P.filter(function(p){ return p.cat === c.id && p.status === "active"; }).length;
-    return '<section class="card2 catc" data-tilt="6"><span class="th big" style="--tint:'+c.tint+'"><img src="'+I(c.img)+'" alt=""></span><div class="catf"><label class="fld">Name (English)<input type="text" data-cat-f="en" data-ci="'+i+'" value="'+esc(c.en)+'"></label><label class="fld">নাম (বাংলা)<input type="text" data-cat-f="bn" data-ci="'+i+'" value="'+esc(c.bn)+'"></label>'
-      + '<label class="fld">Tile colour<input type="color" data-cat-f="tint" data-ci="'+i+'" value="'+c.tint+'"></label><p class="mut sm2">'+n+' active products · link: <span class="mono">/'+c.id+'</span></p><label class="up-btn">'+ic("upload")+'Change image<input type="file" accept="image/*" data-catimg="'+i+'"></label></div></section>'; }).join("") + '</div>';
-}
 
 // ---------- customers ----------
 function customers(){
@@ -385,7 +383,7 @@ function pgSettings(){
   return '<div class="g2">'
     + '<section class="card2"><div class="ch"><h3>'+ic("store")+'Store contact</h3><span>Shown in the footer and used for WhatsApp orders</span></div>'
     + '<div class="two">' + inp("Phone", "store.phone", St.phone, "tel", "01XXXXXXXXX") + inp("WhatsApp number", "store.whatsapp", St.whatsapp, "tel", "01XXXXXXXXX") + '</div>'
-    + inp("Email", "store.email", St.email, "email", "hello@yourshop.com") + inp("Website address (used in product links)", "store.domain", St.domain, "text", "www.sitraya.com") + '<div class="two">' + inp("Address (English)", "store.addr.en", St.addr.en) + inp("ঠিকানা (বাংলা)", "store.addr.bn", St.addr.bn) + '</div></section>'
+    + inp("Email", "store.email", St.email, "email", "hello@yourshop.com") + inp("Website address (used in product links)", "store.domain", St.domain, "text", "www.yourshop.com") + '<div class="two">' + inp("Address (English)", "store.addr.en", St.addr.en) + inp("ঠিকানা (বাংলা)", "store.addr.bn", St.addr.bn) + '</div></section>'
     + '<section class="card2"><div class="ch"><h3>'+ic("share")+'Social links</h3><span>Footer icons. Leave empty to hide an icon</span></div>'
     + '<div class="two">' + inp("Facebook page", "store.social.fb", (St.social || {}).fb || "", "text", "https://facebook.com/yourpage") + inp("Instagram", "store.social.ig", (St.social || {}).ig || "", "text", "https://instagram.com/yourshop") + '</div>'
     + '<div class="two">' + inp("YouTube", "store.social.yt", (St.social || {}).yt || "", "text", "https://youtube.com/@yourshop") + inp("TikTok", "store.social.tt", (St.social || {}).tt || "", "text", "https://tiktok.com/@yourshop") + '</div>'
@@ -399,7 +397,7 @@ function pgSettings(){
     + '<div class="payrow off"><label class="sw2"><input type="checkbox" disabled><i></i>Online gateway (SSLCommerz / bKash API)</label><span class="pl" style="color:#475569;background:#E2E8F0"><i style="background:#475569"></i>Needs merchant account</span></div>'
     + '<p class="mut sm2">bKash, Nagad and Rocket orders arrive as “Verify payment”. Match the TrxID in your app, then mark the order paid.</p></section>'
     + '<section class="card2"><div class="ch"><h3>'+ic("box")+'Stock alerts</h3></div><label class="fld">Warn me when a variant has this many or fewer<input type="number" min="0" max="50" data-set="lowStock" data-num="1" value="'+S.lowStock+'"></label>'
-    + '<div class="ch" style="margin-top:14px"><h3>'+ic("info")+'Demo data</h3></div><p class="mut sm2">Start again with fresh demo products and orders. This clears your test changes in this browser.</p><button class="btn b-out sm" data-a="resetall" data-confirm="0">Reset all demo data</button></section>'
+    + '</section>'
     + '</div>';
 }
 
@@ -491,7 +489,6 @@ $("#admin").addEventListener("click", function(e){
   if(e.target.closest("[data-adclose]") || e.target === $("#aScrim")){ aCloseDrawer(); $("#aSide").classList.remove("on"); return; }
   if(e.target.closest("#aBurger")){ $("#aSide").classList.add("on"); $("#aScrim").classList.add("on"); return; }
   if(e.target.closest("#aBell")){ aGo("notifications"); return; }
-  if(e.target.closest("#aLogout")){ A.logged = false; store.set("st_admin_s", 0); logA("Signed out", ""); saveDB(); showView(true); return; }
   if((b = e.target.closest("[data-range]"))){ A.range = b.dataset.range; aRender(); return; }
   if((b = e.target.closest("[data-gostatus]"))){ A.oStatus = b.dataset.gostatus; aGo("orders"); return; }
   if((b = e.target.closest("[data-ostatus]"))){ A.oStatus = b.dataset.ostatus; aRender(); return; }
@@ -507,7 +504,6 @@ function aAction(a, b, e){
   var d = A.draft;
   if(a === "ostatus"){ var o = DB.orders.filter(function(x){ return x.ref === b.dataset.ref; })[0]; setStatus(o, $("#oNext").value, $("#oNote").value.trim()); saveDB(); toast("Status updated", o.ref + " → " + ST[o.status].l); aOrder(o.ref); if(A.page === "orders"){ $("#aOT").innerHTML = orderTable(filteredOrders()); } aBell(); }
   else if(a === "invoice"){ var o2 = DB.orders.filter(function(x){ return x.ref === b.dataset.ref; })[0]; var txt = invoiceText(o2); try{ navigator.clipboard.writeText(txt).then(function(){ toast("Invoice copied", "Paste it into WhatsApp, email or a document"); }, function(){ showText("Invoice " + o2.ref, txt); }); }catch(x){ showText("Invoice " + o2.ref, txt); } }
-  else if(a === "cleardemo"){ if(b.dataset.confirm !== "1"){ b.dataset.confirm = "1"; b.textContent = "Click again to remove " + DB.orders.filter(function(o){ return o.demo; }).length + " demo orders"; b.classList.add("danger"); return; } DB.orders = DB.orders.filter(function(o){ return !o.demo; }); DB.notifs = DB.notifs.filter(function(n){ return n.type !== "order" || DB.orders.some(function(o){ return o.ref === n.ref; }); }); logA("Demo orders removed", ""); aSaved("Demo orders removed"); aRender(); }
   else if(a === "selall"){ var on = b.checked; filteredProducts().forEach(function(p){ A.sel[p.id] = on; }); $("#aPT").innerHTML = productTable(); }
   else if(a === "clearsel"){ A.sel = {}; $("#aPT").innerHTML = productTable(); }
   else if(a === "bulk"){ var ids = Object.keys(A.sel).filter(function(k){ return A.sel[k]; }); ids.forEach(function(id){ BY[id].status = b.dataset.v; }); logA("Bulk status change", ids.length + " products → " + PST[b.dataset.v].l); A.sel = {}; aSaved(ids.length + " products updated"); $("#aPT").innerHTML = productTable(); }
@@ -542,7 +538,6 @@ function aAction(a, b, e){
   else if(a === "uadd"){ aOpenDrawer("Add admin", '<div class="err" id="uErr" hidden></div><label class="fld">Name<input type="text" id="uN"></label><label class="fld">Email<input type="email" id="uE"></label><label class="fld">Role<select id="uR">'+ROLES.slice(1).map(function(r){ return '<option>'+r+'</option>'; }).join("")+'</select></label><p class="mut sm2">In the real panel they get an email invite to set their own password. Two-step login can be required for admins.</p>', '<button class="btn b-em sm push" data-a="usave">Add admin</button>'); }
   else if(a === "usave"){ var n2 = $("#uN").value.trim(), em = $("#uE").value.trim(); var ue = []; if(!n2) ue.push("Enter a name."); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) ue.push("Enter a valid email."); if(DB.admins.some(function(u){ return u.email.toLowerCase() === em.toLowerCase(); })) ue.push("This email is already an admin."); if(ue.length){ var ub = $("#uErr"); ub.hidden = false; ub.innerHTML = ic("info") + '<ul>' + ue.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("") + '</ul>'; return; } DB.admins.push({id:"u" + Date.now(), name:n2, email:em, role:$("#uR").value, active:true}); logA("Admin added", n2 + " (" + $("#uR").value + ")"); aCloseDrawer(); aSaved("Admin added", n2); aRender(); }
   else if(a === "utoggle"){ var u = DB.admins[+b.dataset.i]; u.active = !u.active; logA(u.active ? "Admin enabled" : "Admin disabled", u.name); aSaved(u.active ? "Enabled" : "Disabled", u.name); aRender(); }
-  else if(a === "resetall"){ if(b.dataset.confirm !== "1"){ b.dataset.confirm = "1"; b.textContent = "Click again to reset everything"; b.classList.add("danger"); return; } try{ localStorage.removeItem(DBKEY); localStorage.removeItem("st3_cart"); }catch(x){} initDB(); cart = []; saveCart(); logA("Demo data reset", ""); saveDB(); toast("Demo data reset", ""); aRender(); }
 }
 function showText(title, txt, note){ aOpenDrawer(title, (note ? '<p class="mut">'+esc(note)+'</p>' : '') + '<textarea class="bigtxt" id="bigTxt" readonly>'+esc(txt)+'</textarea>', '<button class="btn b-em sm push" data-a="copytxt">'+ic("copy")+'Copy</button>'); }
 $("#admin").addEventListener("click", function(e){ if(e.target.closest('[data-a="copytxt"]')){ var ta = $("#bigTxt"); ta.select(); try{ navigator.clipboard.writeText(ta.value).then(function(){ toast("Copied", ""); }, function(){ toast("Selected — press Ctrl+C to copy", ""); }); }catch(x){ toast("Selected — press Ctrl+C to copy", ""); } } });
@@ -563,7 +558,6 @@ $("#admin").addEventListener("input", function(e){
   if((k = el.dataset.of)){ var ref = $("#adB").dataset.ref, o = DB.orders.filter(function(x){ return x.ref === ref; })[0]; if(!o) return; o[k] = el.value; if(k === "payStatus"){ logA("Payment status", ref + " → " + PS[el.value].l); saveDB(); toast("Payment status saved", PS[el.value].l); if(A.page === "orders") $("#aOT").innerHTML = orderTable(filteredOrders()); } else liveSave(ref + " " + k); return; }
   if((k = el.dataset.set)){ var v = el.type === "checkbox" ? el.checked : el.dataset.num ? Math.max(0, Math.floor(+el.value || 0)) : el.value; setDeep(DB.settings, k, v); liveSave(k); if(k.indexOf("meta.pixel") === 0 || k === "meta.pixelOn"){ clearTimeout(window.__mr); window.__mr = setTimeout(function(){ if(document.activeElement && document.activeElement.dataset.set === "meta.pixel") return; aRender(); }, 900); } return; }
   if((k = el.dataset.setc)){ setDeep(cfg, k, Math.max(0, Math.floor(+el.value || 0))); liveSave(k); return; }
-  if((k = el.dataset.catF)){ CATS[+el.dataset.ci][k] = el.value; liveSave("Category " + CATS[+el.dataset.ci].id); return; }
 });
 $("#admin").addEventListener("change", function(e){
   var el = e.target;
@@ -575,23 +569,7 @@ $("#admin").addEventListener("change", function(e){
   if(el.dataset.invset){ var pr = el.dataset.invset.split("|"); setStock(pr[0], +pr[1], el.value, "Stock count set"); return; }
   if(el.hasAttribute("data-pvid") && el.files[0] && A.draft){ var fn = el.files[0].name; saveVideoFile(el.files[0], function(ref){ if(!A.draft) return; A.draft.video = ref; var li = document.querySelector('[data-pd="video"]'); if(li) li.value = ""; $("#pVid").innerHTML = vidPreview(ref); toast("Video uploaded", fn); }); return; }
   if(el.hasAttribute("data-pimg") && el.files[0] && A.draft){ readImg(el.files[0], 1000, function(url){ A.draft.img = url; var pv = $("#pPv"); pv.style.backgroundImage = "url('" + url + "')"; pv.innerHTML = ""; }); return; }
-  if(el.dataset.catimg !== undefined && el.files[0]){ var ci = +el.dataset.catimg; readImg(el.files[0], 700, function(url){ CATS[ci].img = url; logA("Category image changed", CATS[ci].en); aSaved("Image updated", CATS[ci].en); aRender(); }); return; }
   if(el.dataset.pd === "cat" && A.draft){ A.draft.cat = el.value; }
-});
-$("#aLoginForm").addEventListener("submit", function(e){
-  e.preventDefault();
-  var em = $("#alEmail").value.trim().toLowerCase(), pw = $("#alPass").value.trim(), msg = $("#alMsg"), go = $("#alGo"), card = $("#aLoginForm");
-  if(go.classList.contains("busy")) return;
-  var u = DB.admins.filter(function(x){ return x.email.toLowerCase() === em && x.active; })[0];
-  if(!em || !pw){ msg.hidden = false; msg.textContent = "Enter your email and password."; card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); return; }
-  if(!u || pw !== "demo1234"){ msg.hidden = false; msg.textContent = "That email and password do not match. For the demo use owner@sitraya.com and demo1234."; card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); $("#alPass").select(); return; }
-  msg.hidden = true; go.classList.add("busy"); go.querySelector(".tx").textContent = "Signing in…";
-  setTimeout(function(){
-    A.logged = true; store.set("st_admin_s", Date.now());
-    logA("Signed in", u.email, u.name); saveDB();
-    go.classList.remove("busy"); go.querySelector(".tx").textContent = "Sign in"; $("#alPass").value = "";
-    A.page = "dashboard"; showView(true);
-  }, 650);
 });
 $("#aLogin").addEventListener("click", function(e){
   var t2 = e.target.closest("[data-pwtoggle]"); if(!t2) return;
@@ -661,3 +639,5 @@ $("#admin").addEventListener("click", function(e){
   var b = e.target.closest('[data-a="copylink"]'); if(!b) return;
   var l = b.dataset.link; try{ navigator.clipboard.writeText(l).then(function(){ toast("Link copied", l); }, function(){ showText("Product link", l); }); }catch(x){ showText("Product link", l); }
 });
+
+/*#end*/

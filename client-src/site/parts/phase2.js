@@ -9,24 +9,22 @@ Object.keys({undo:1, globe:1, phone:1, image:1}).forEach(function(k){ if(ICP[k])
 })[k]; });
 
 var SITE_DEF = {
-  brand: {title:{bn:"", en:""}, desc:{bn:"", en:""}, logoLight:"", favicon:"", appName:"", appShort:"", appIcon:"", theme:"#0D2B26", shareImg:"", lang:"bn"},
+  brand: {title:{bn:"", en:""}, desc:{bn:"", en:""}, logoLight:"", favicon:"", appName:"", appShort:"", appIcon:"", theme:"#3A2A22", shareImg:"", lang:"bn"},
   img: {ratio:"auto", fit:"contain", bg:"#F4F1EC", webp:true},
   views: {on:true, show:false, min:10},
   search: {recent:true, popular:true},
   ui: {m:100, d:100, user:true},
   hero: {h:"m"},
+  track: {on:true, days:90},
   sections: {
-    top: {mode:"slider", auto:true, sec:3, d:2, t:2, m:1, arrows:true, dots:true, loop:true, dir:"ltr", speed:600},
-    "new": {mode:"grid", auto:true, sec:3, d:4, t:3, m:2, arrows:true, dots:false, loop:true, dir:"ltr", speed:600},
-    rowA: {mode:"slider", auto:true, sec:3, d:5, t:3, m:2, arrows:true, dots:false, loop:true, dir:"ltr", speed:600},
-    rowB: {mode:"slider", auto:true, sec:4, d:5, t:3, m:2, arrows:true, dots:false, loop:true, dir:"rtl", speed:600}
+    "new": {mode:"grid", auto:true, sec:3, d:4, t:3, m:2, arrows:true, dots:false, loop:true, dir:"ltr", speed:600}
   },
   cart: {on:true, days:7, cool:24, max:3,
     tpl:{bn:"আসসালামু আলাইকুম {name}, {brand}-এ আপনার কার্টে {products} রাখা আছে (মোট {total})। অর্ডারটা শেষ করতে এই লিংকে চাপুন: {link}\nকোনো প্রশ্ন থাকলে এখানেই জানান।",
          en:"Hello {name}, you left {products} in your {brand} cart (total {total}). Finish your order here: {link}\nReply here if you have any question."}}
 };
-var SEC_LABEL = {top:"Top selling · বেস্ট সেলিং", "new":"New arrivals · নতুন", rowA:"Abaya & hijab row · আবায়া সারি", rowB:"Three piece row · থ্রি-পিস সারি"};
-var SEC_EL = {top:"#big2", "new":"#newGrid", rowA:"#rowAbaya", rowB:"#rowThree"};
+var SEC_LABEL = {"new":"All products · সব পণ্য"};
+var SEC_EL = {"new":"#newGrid"};
 var ORIG_BRAND = "Sitraya";
 
 function isObj(x){ return x && typeof x === "object" && !Array.isArray(x); }
@@ -44,14 +42,14 @@ function imgFormat(isPng){ return SITE().img.webp && canWebp() ? "image/webp" : 
 // ================= 1. brand: one place for the shop's identity =================
 function wordmark(kind){
   // the same box as the original logo (about 2.4 : 1), the name shrinks to fit
-  var name = BRAND(), dark = kind !== "light", col = dark ? (hexOk(SITE().brand.theme) ? SITE().brand.theme : "#0D2B26") : "#FFFFFF";
+  var name = BRAND(), dark = kind !== "light", col = dark ? (hexOk(SITE().brand.theme) ? SITE().brand.theme : "#3A2A22") : "#FFFFFF";
   var fs = Math.max(22, Math.min(52, Math.floor(440 / Math.max(5, name.length)))), fit = name.length * fs * .56 > 228 ? ' textLength="228" lengthAdjust="spacingAndGlyphs"' : '';
   var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100" viewBox="0 0 240 100"><text x="120" y="'+Math.round(50 + fs * .36)+'" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-size="'+fs+'" font-weight="700" fill="'+col+'"'+fit+'>'+esc(name)+'</text></svg>';
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 function monogram(size, bg, fg){
   var ch = (BRAND().trim().charAt(0) || "S").toUpperCase();
-  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="'+(bg || "#0D2B26")+'"/><text x="50" y="67" text-anchor="middle" font-family="Georgia, serif" font-size="56" font-weight="700" fill="'+(fg || "#fff")+'">'+esc(ch)+'</text></svg>';
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="'+(bg || "#3A2A22")+'"/><text x="50" y="67" text-anchor="middle" font-family="Georgia, serif" font-size="56" font-weight="700" fill="'+(fg || "#fff")+'">'+esc(ch)+'</text></svg>';
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 // the old shop's own pictures are used only while the shop is still called by that name
@@ -60,17 +58,17 @@ var _I0 = I;
 I = function(k){ if(k === "cover" && !isOrigBrand()) return brandCover(); return _I0(k); };
 function isProd(){ return typeof api === "function"; }
 function brandCover(){
-  var B = SITE().brand, th = hexOk(B.theme) ? B.theme : "#0D2B26";
+  var B = SITE().brand, th = hexOk(B.theme) ? B.theme : "#3A2A22";
   if(B.shareImg) return I(B.shareImg);
   var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="673" viewBox="0 0 1600 673"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+th+'"/><stop offset="1" stop-color="#111"/></linearGradient></defs><rect width="1600" height="673" fill="url(#g)"/><text x="800" y="360" text-anchor="middle" font-family="Georgia, serif" font-size="120" font-weight="700" letter-spacing="8" fill="#fff">'+esc(BRAND())+'</text></svg>';
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
-function brandTitle(){ var B = SITE().brand, tt = (B.title && B.title[L]) || ""; return tt ? tt.replace(/\{brand\}/g, BRAND()) : BRAND() + (L === "bn" ? " — প্রিমিয়াম মডেস্ট ফ্যাশন" : " — Premium Modest Fashion"); }
+function brandTitle(){ var B = SITE().brand, tt = (B.title && B.title[L]) || ""; return tt ? tt.replace(/\{brand\}/g, BRAND()) : BRAND() + (L === "bn" ? " | বাচ্চাদের জামা, জুতো ও খেলনা" : " | Kids' clothes, shoes and toys"); }
 function brandDesc(){ var B = SITE().brand, d = (B.desc && B.desc[L]) || ""; return d.replace(/\{brand\}/g, BRAND()); }
 function setHead(sel, make){ var el = document.head.querySelector(sel); if(!el){ el = make(); document.head.appendChild(el); } return el; }
 var manifestUrl = "";
 function brandApply(){
-  var B = SITE().brand, th = hexOk(B.theme) ? B.theme : "#0D2B26";
+  var B = SITE().brand, th = hexOk(B.theme) ? B.theme : "#3A2A22";
   if(!document.body.classList.contains("is-admin")) document.title = brandTitle();
   var d = brandDesc(); setHead('meta[name="description"]', function(){ var m = document.createElement("meta"); m.name = "description"; return m; }).content = d;
   setHead('meta[name="theme-color"]', function(){ var m = document.createElement("meta"); m.name = "theme-color"; return m; }).content = th;
@@ -110,6 +108,7 @@ card = function(p, i){
   return h.replace('<article class="card rv-me" style="', '<article class="card rv-me'+(photo ? ' has-photo fit-' + fitOf(p) : '')+'" style="--fpos:'+posOf(p)+';');
 };
 
+/*#admin*/
 // a picture to tap on: choose which part must always stay in view
 function focusBlock(d){
   var S = SITE().img, src = d.img ? I(d.img) : "";
@@ -186,6 +185,7 @@ function bulkShare(btn){
   })();
 }
 
+/*#end*/
 // ================= 4. product page: whole photo, structured data, views =================
 var _openPM0 = openPM;
 openPM = function(id){
@@ -375,6 +375,7 @@ window.addEventListener("resize", function(){ clearTimeout(uiScaleApply.t); uiSc
   document.addEventListener("click", function(e){ var b = e.target.closest("[data-tz]"); if(!b) return; lsSet("st_tz", b.dataset.tz); uiScaleApply(); });
 })();
 
+/*#admin*/
 // ================= 9. admin: Website Settings page (every new setting in one place) =================
 PAGES.site2 = {t:"Website Settings", bn:"ওয়েবসাইট সেটিংস", s:"Brand, display, images, product sections, search, views and sharing", ic:"globe"};
 PAGES.carts = {t:"Cart Recovery", bn:"কার্ট রিকভারি", s:"Carts left without ordering, and WhatsApp reminders", ic:"bag"};
@@ -400,13 +401,13 @@ function pgSite2(){
       + '<p class="mut sm2">'+ic("info")+'No logo? The shop name is shown as a neat text logo. The old shop’s logo and pictures are never used under a new name.</p>'
       + xin("Theme colour", "brand.theme", B.theme, "color") + '</section>'
       + '<section class="card2"><div class="ch"><h3>'+ic("globe")+'Browser tab & Google</h3><span>Use {brand} to insert the shop name</span></div>'
-      + '<div class="two">' + xin("Tab title (বাংলা)", "brand.title.bn", B.title.bn, "text", ' maxlength="70"', "{brand} — প্রিমিয়াম মডেস্ট ফ্যাশন") + xin("Tab title (English)", "brand.title.en", B.title.en, "text", ' maxlength="70"', "{brand} — Premium Modest Fashion") + '</div>'
+      + '<div class="two">' + xin("Tab title (বাংলা)", "brand.title.bn", B.title.bn, "text", ' maxlength="70"', "{brand} | বাচ্চাদের জামা, জুতো ও খেলনা") + xin("Tab title (English)", "brand.title.en", B.title.en, "text", ' maxlength="70"', "{brand} | Kids' clothes, shoes and toys") + '</div>'
       + '<div class="two">' + xin("Description (বাংলা)", "brand.desc.bn", B.desc.bn, "text", ' maxlength="160"') + xin("Description (English)", "brand.desc.en", B.desc.en, "text", ' maxlength="160"') + '</div>'
       + xsel("Language for first-time visitors", "brand.lang", B.lang, [["bn","বাংলা"],["en","English"]]) + '</section>'
       + '<section class="card2"><div class="ch"><h3>'+ic("phone")+'Phone app & icons</h3><span>Name and icon when someone adds the shop or admin to the home screen</span></div>'
       + '<div class="two">' + xin("App name", "brand.appName", B.appName, "text", ' maxlength="45"', BRAND() + " Admin") + xin("Short name (under the icon)", "brand.appShort", B.appShort, "text", ' maxlength="12"', BRAND().slice(0, 12)) + '</div>'
       + ximg("App icon", "brand.appIcon", B.appIcon, "(square, 512 × 512)") + ximg("Browser tab icon (favicon)", "brand.favicon", B.favicon, "(square)")
-      + '<div class="appprev"><span class="api"><img src="'+(B.appIcon ? I(B.appIcon) : monogram(96, hexOk(B.theme) ? B.theme : "#0D2B26"))+'" alt=""></span><small>'+esc((B.appShort || BRAND()).slice(0, 12))+'</small></div>'
+      + '<div class="appprev"><span class="api"><img src="'+(B.appIcon ? I(B.appIcon) : monogram(96, hexOk(B.theme) ? B.theme : "#3A2A22"))+'" alt=""></span><small>'+esc((B.appShort || BRAND()).slice(0, 12))+'</small></div>'
       + '<p class="mut sm2">'+ic("info")+'After changing the name or icon, remove the old home-screen icon and add it again. Phones keep the old one until then.</p></section>'
       + '<section class="card2"><div class="ch"><h3>'+ic("check")+'Brand check</h3><span>Places still showing the old shop name or logo</span></div><div id="brandCheck">'+brandCheckHTML()+'</div>' + xreset("brand") + '</section>';
   } else if(s2tab === "display"){
@@ -580,6 +581,7 @@ $("#admin").addEventListener("change", function(e){ var k = e.target.dataset.cop
   if(isProd()){ var want = e.target.checked; api("PATCH", "/api/admin/carts/" + c.id, {optout:want}).then(function(r){ Object.assign(c, r.cart); toast(want ? "Will not be messaged" : "Messages allowed", c.phone); aRender(); }, function(err){ toast("Not saved", errText(err)); aRender(); }); return; }
   c.optout = e.target.checked; logA(c.optout ? "Customer opted out of messages" : "Customer messages allowed", c.phone); aSaved(c.optout ? "Will not be messaged" : "Messages allowed", c.phone); aRender(); });
 
+/*#end*/
 // ================= 11. start =================
 var _renderAll0 = renderAll;
 renderAll = function(){ _renderAll0.apply(this, arguments); try{ carsAll(); heroApply(); }catch(e){ if(window.console) console.warn(e); } };

@@ -24,14 +24,37 @@ export async function saveImage(dataUrl: unknown, by: string): Promise<string> {
   return `/m/${id}`;
 }
 
-export async function serveImage(id: string): Promise<Response> {
+/** The widths the shop asks for: phone cards, large cards, and full-width slides. */
+export const SIZES = [480, 960, 1600];
+export async function saveSizes(id: string, list: unknown): Promise<void> {
+  if (!Array.isArray(list) || list.length > SIZES.length) throw new HttpError(400, "Picture sizes are not valid.", "bad_image");
+  for (const x of list as { w?: number; data?: string }[]) {
+    const m = /^data:image\/(?:webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(x?.data || ""));
+    if (!m || !SIZES.includes(Number(x.w))) throw new HttpError(400, "Picture sizes are not valid.", "bad_image");
+    const bytes = Buffer.from(m[1], "base64"), mime = sniff(bytes);
+    if (!mime || bytes.length > 1_200_000) throw new HttpError(400, "Picture sizes are not valid.", "bad_image");
+    await sql()`insert into media_sizes (media_id, w, mime, bytes) select ${id}, ${Number(x.w)}, ${mime}, ${bytes} where exists (select 1 from media where id = ${id}) on conflict (media_id, w) do nothing`;
+  }
+}
+export async function mediaTodo(): Promise<string[]> {
+  const rows = await sql()<{ id: string }[]>`select id from media m where mime <> 'image/gif' and not exists (select 1 from media_sizes s where s.media_id = m.id) order by created_at desc limit 40`;
+  return rows.map((r) => r.id);
+}
+
+export async function serveImage(id: string, w = 0): Promise<Response> {
   if (!/^[A-Za-z0-9]{8,40}$/.test(id)) return new Response("Not found", { status: 404 });
-  const rows = await sql()<{ mime: string; bytes: Buffer }[]>`select mime, bytes from media where id = ${id}`;
+  const want = SIZES.includes(w) ? w : 0;
+  let small = true;
+  let rows = want ? await sql()<{ mime: string; bytes: Buffer }[]>`select mime, bytes from media_sizes where media_id = ${id} and w = ${want}` : [];
+  // once the small copies exist, a width without its own copy means the picture itself is smaller than that
+  if (!rows.length) { small = !want || (await sql()`select 1 from media_sizes where media_id = ${id} limit 1`).length > 0; rows = await sql()<{ mime: string; bytes: Buffer }[]>`select mime, bytes from media where id = ${id}`; }
   if (!rows.length) return new Response("Not found", { status: 404 });
   return new Response(new Uint8Array(rows[0].bytes), {
     headers: {
       "content-type": rows[0].mime,
-      "cache-control": "public, max-age=31536000, immutable",
+      // the big picture stands in for a small copy that does not exist yet, so it is kept only briefly under that address
+      "cache-control": small ? "public, max-age=31536000, immutable" : "public, max-age=600",
+      ...(small ? { "netlify-cdn-cache-control": "public, durable, max-age=31536000, immutable" } : {}),
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",
     },
