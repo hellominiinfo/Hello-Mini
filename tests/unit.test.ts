@@ -116,3 +116,15 @@ test("two-step codes follow RFC 6238", () => {
   assert.equal(checkTotp(secret, "287082", 1, 59000), 0, "a used code is refused");
   assert.equal(checkTotp(secret, "287082", 0, 59000 + 5 * 30000), 0, "an old code is refused");
 });
+
+test("the old square slider photos are shown in their refitted versions, everything else stays", async () => {
+  const { upgradeCfg } = await import("../server/store");
+  const own = { on: true, img: "/m/AAAAAAAAAAAAAAAAAAAA", imgM: "", p: { bn: "ক", en: "Mine" } };
+  const once = upgradeCfg({ slides: [{ on: true, img: "/m/WErP6K5xpvr2cEQjfREg", imgM: "/m/uJqmiDlHMdJtZmFxSKnr", h: { bn: "ক", en: "Dress" }, p: { bn: "খ", en: "Write your text here." } }, structuredClone(own)] });
+  const twice = upgradeCfg(structuredClone(once));
+  for (const cfg of [once, twice]) {
+    const s = cfg.slides.find((x: any) => x.img === "s-bow");
+    assert.equal(s.imgM, "s-bow-m"); assert.equal(s.fit, "fill"); assert.equal(s.h.en, "Dress"); assert.equal(s.p.en, "");
+    assert.deepEqual(cfg.slides.at(-1), own);
+  }
+});

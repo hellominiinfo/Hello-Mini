@@ -440,3 +440,10 @@ body:not(.is-admin) #tickerBar:not([hidden]){min-height:34px}
    into a second scroll box and let the pinned clothesline slip away, leaving an empty area. Hold the page still on html instead. */
 body[style*="overflow: hidden"]{overflow:clip visible !important}
 html:has(> body[style*="overflow: hidden"]){overflow:hidden;scrollbar-gutter:stable}
+/* words on a picture slide: beside the clothes on a computer, under them on a phone */
+@media (min-width:861px){html body:not(.is-admin) .htop .sl.pic .copy{max-width:min(44%,640px)}
+ html body:not(.is-admin) .htop .sl.pic .copy h1,html body:not(.is-admin) .htop .sl.pic .copy h2{text-wrap:balance}}
+@media (max-width:860px){html body:not(.is-admin) .htop .sl.pic .copy{position:absolute;left:22px;right:22px;top:auto;bottom:46px;width:auto;max-width:none;margin:0;padding:0;transform:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+ html body:not(.is-admin) .htop .sl.pic .copy > *{margin:0;max-width:100%}
+ html body:not(.is-admin) .htop .sl.pic .copy .cta{justify-content:center}
+ html body:not(.is-admin) .htop .sl.pic .shade{position:absolute;inset:45% 0 0;width:auto;height:auto;background:linear-gradient(0deg,rgba(38,24,18,.82),rgba(38,24,18,.55) 45%,transparent)}}

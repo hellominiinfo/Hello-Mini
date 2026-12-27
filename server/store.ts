@@ -31,6 +31,11 @@ export async function setKV(key: string, value: unknown): Promise<void> {
 }
 
 const OLD_SHOP = /burqa|burka|abaya|hijab|khimar|modest|বোরকা|বোরখা|আবায়া|আবায়া|হিজাব|খিমার|শালীন|মডেস্ট/i;
+/** Square slider photos used before the full-width slider, and the same photos made in its size (wide for computers, tall for phones). */
+const REFITTED: Record<string, { img: string; imgM: string }> = {
+  "/m/WErP6K5xpvr2cEQjfREg": { img: "s-bow", imgM: "s-bow-m" },
+  "/m/RGieqZb10FMCuhxielqG": { img: "s-floral", imgM: "s-floral-m" },
+};
 /** Content saved before the children's homepage existed gets the new sections once; everything the shop typed itself is kept. */
 export function upgradeCfg(cfg: Record<string, any>): Record<string, any> {
   if (!cfg.home || typeof cfg.home !== "object") {
@@ -45,6 +50,12 @@ export function upgradeCfg(cfg: Record<string, any>): Record<string, any> {
     // announcement lines that still talk about the first shop's clothes
     if (Array.isArray(cfg.ticker)) cfg.ticker = cfg.ticker.filter((x: any) => !OLD_SHOP.test(`${x?.bn} ${x?.en}`));
     if (!cfg.ticker?.length) cfg.ticker = structuredClone(HOME.cfg.ticker);
+  }
+  for (const s of Array.isArray(cfg.slides) ? cfg.slides : []) {
+    const to = s && REFITTED[s.img];
+    if (!to) continue;
+    Object.assign(s, to, { fit: "fill", pos: "center" });
+    if (s.p?.en === "Write your text here.") s.p = { bn: "", en: "" }; // the sample line of the old panel, never filled in
   }
   const have = new Set((cfg.home.sections || []).map((s: any) => s.type));
   const missing = HOME.home.sections.filter((s) => !have.has(s.type) && !(cfg.home.gone || []).includes(s.type));
